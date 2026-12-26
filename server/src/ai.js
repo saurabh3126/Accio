@@ -82,7 +82,6 @@ export async function generateBallCommentary(ball) {
   const aiText = await callLLM(systemPrompt, userPrompt, 70);
   if (aiText) return aiText.replace(/\n+/g, ' ');
 
-  // Deterministic grounded fallback
   const overLabel = `${ball.over - 1}.${ball.ballInOver}`;
   if (ball.wicket) {
     return `${overLabel}: OUT! ${ball.bowler} strikes — ${ball.batsman} departs (${ball.wicketType || 'caught'})!`;
@@ -182,7 +181,6 @@ export async function answerMatchQuestion(db, matchId, question) {
   );
   if (aiAnswer) return aiAnswer;
 
-  // Deterministic grounded Q&A fallback
   const lower = q.toLowerCase();
 
   if (/(top\s*scorer|most\s*runs|highest\s*runs|leading\s*run|best\s*batsman|who\s*scored\s*most)/.test(lower)) {
@@ -214,7 +212,6 @@ export async function answerMatchQuestion(db, matchId, question) {
     return `Total extras conceded so far: ${scorecard.extras}.`;
   }
 
-  // Check if user asks about a specific player in our data
   for (const bat of scorecard.batsmen) {
     if (lower.includes(bat.name.toLowerCase()) || lower.includes(bat.name.split(' ').pop().toLowerCase())) {
       return `${bat.name} has scored ${bat.runs} runs off ${bat.balls} balls (SR ${bat.strikeRate}, ${bat.fours} fours, ${bat.sixes} sixes)${bat.out ? ' — out' : ' — not out'}.`;
@@ -284,3 +281,4 @@ export function generateCatchupRecap(missedBalls) {
     ],
   };
 }
+

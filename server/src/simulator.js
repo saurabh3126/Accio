@@ -121,13 +121,11 @@ export function ingestBall(db, hub, matchId, customBall = null) {
   const formattedBall = formatBall(insertedRow);
   const scorecardAfter = computeScorecard(db, matchId, innings);
 
-  // 1. Broadcast immediately (<50ms) — never blocked by AI
   hub.broadcast(matchId, {
     ...formattedBall,
     scorecard: scorecardAfter,
   });
 
-  // 2. Check if this over just completed (6 legal balls) → settle predictions
   const overObj = scorecardAfter.overByOver.find((o) => o.over === overNum);
   if (outcome.isLegal && overObj && overObj.legalBalls === 6) {
     const actualBucket = getBucketForRuns(overObj.runs);
@@ -150,7 +148,6 @@ export function ingestBall(db, hub, matchId, customBall = null) {
     });
   }
 
-  // 3. Check innings completion (10 wickets or all overs bowled)
   const inningsEnded = scorecardAfter.wickets >= 10 || scorecardAfter.completedOvers >= match.total_overs;
   if (inningsEnded) {
     generateInningsSummary(scorecardAfter)
@@ -167,14 +164,12 @@ export function ingestBall(db, hub, matchId, customBall = null) {
     if (innings === 1) {
       db.prepare('UPDATE matches SET current_innings = 2 WHERE id = ?').run(matchId);
     } else if (matchId === 'demo') {
-      // Loop demo match forever: reset to innings 1 for the next cycle
       db.prepare('DELETE FROM balls WHERE match_id = ?').run('demo');
       db.prepare('DELETE FROM predictions WHERE match_id = ?').run('demo');
       db.prepare('UPDATE matches SET current_innings = 1 WHERE id = ?').run('demo');
     }
   }
 
-  // 4. Generate AI commentary asynchronously without blocking live feed
   if (!formattedBall.commentary) {
     generateBallCommentary(formattedBall)
       .then((commentary) => {
@@ -193,7 +188,6 @@ export function ingestBall(db, hub, matchId, customBall = null) {
 }
 
 export function startDemoSimulator(db, hub, intervalMs = Number(process.env.SIMULATOR_INTERVAL_MS || 2500)) {
-  // Seed 1 initial ball if demo has none so first-time visitors see live data right away
   const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM balls WHERE match_id = ?').get('demo');
   if ((countRow?.cnt ?? 0) === 0) {
     ingestBall(db, hub, 'demo');
@@ -209,3 +203,4 @@ export function startDemoSimulator(db, hub, intervalMs = Number(process.env.SIMU
 
   return () => clearInterval(timer);
 }
+

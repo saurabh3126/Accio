@@ -29,12 +29,10 @@ export function createApp(options = {}) {
   app.use(cors());
   app.use(express.json());
 
-  // Required contract: GET /api/health
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
 
-  // Real-world live cricket scores (powered by CricAPI when CRICAPI_KEY is set)
   app.get('/api/live-matches', async (_req, res) => {
     const data = await getRealLiveMatches();
     res.json(data);
@@ -43,7 +41,6 @@ export function createApp(options = {}) {
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api/matches', createMatchesRouter(db, hub));
 
-  // Serve built frontend static files if present
   const clientDist = path.resolve(__dirname, '../../client/dist');
   if (fs.existsSync(clientDist)) {
     app.use(express.static(clientDist));
@@ -67,3 +64,4 @@ export function createApp(options = {}) {
 
   return { app, server, db, hub, closeAll };
 }
+

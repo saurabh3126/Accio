@@ -28,14 +28,12 @@ export function computeScorecard(db, matchId, innings = null) {
     if (b.is_legal) legalBalls += 1;
     if (b.over_num > maxStartedOver) maxStartedOver = b.over_num;
 
-    // Over-by-over breakdown
     const ov = overRunsMap.get(b.over_num) || { over: b.over_num, runs: 0, wickets: 0, legalBalls: 0 };
     ov.runs += ballTotal;
     if (b.wicket) ov.wickets += 1;
     if (b.is_legal) ov.legalBalls += 1;
     overRunsMap.set(b.over_num, ov);
 
-    // Batsman stats (legal balls or no-balls count as faced; wides do not)
     if (!batsmenMap.has(b.batsman)) {
       batsmenMap.set(b.batsman, { name: b.batsman, runs: 0, balls: 0, fours: 0, sixes: 0, out: false });
     }
@@ -46,7 +44,6 @@ export function computeScorecard(db, matchId, innings = null) {
     if (b.runs === 6) bat.sixes += 1;
     if (b.wicket) bat.out = true;
 
-    // Bowler stats
     if (!bowlersMap.has(b.bowler)) {
       bowlersMap.set(b.bowler, { name: b.bowler, runs: 0, legalBalls: 0, wickets: 0 });
     }
@@ -61,7 +58,6 @@ export function computeScorecard(db, matchId, innings = null) {
   const overs = `${completedOvers}.${remBalls}`;
   const runRate = legalBalls > 0 ? Number(((runs / legalBalls) * 6).toFixed(2)) : 0;
 
-  // Momentum over last 12 balls (-100 bowling to +100 batting)
   const recent12 = balls.slice(-12);
   const recentRuns = recent12.reduce((sum, b) => sum + b.runs + b.extras, 0);
   const recentWickets = recent12.reduce((sum, b) => sum + (b.wicket ? 1 : 0), 0);
@@ -85,9 +81,6 @@ export function computeScorecard(db, matchId, innings = null) {
 
   const overByOver = Array.from(overRunsMap.values()).sort((a, b) => a.over - b.over);
 
-  // Determine the next over available for predictions:
-  // If over `maxStartedOver` has < 6 legal balls, it's in progress (locked), so next predictable is maxStartedOver + 1.
-  // If maxStartedOver === 0, over 1 hasn't started yet, so next predictable is 1.
   const currentOverObj = overRunsMap.get(maxStartedOver);
   const isCurrentOverComplete = currentOverObj ? currentOverObj.legalBalls >= 6 : true;
   const nextPredictableOver = maxStartedOver === 0 ? 1 : maxStartedOver + (isCurrentOverComplete ? 1 : 1);
@@ -150,3 +143,4 @@ export function scoreBucket(predictedBucket, actualBucket) {
   const diff = Math.abs(order.indexOf(predictedBucket) - order.indexOf(actualBucket));
   return diff === 1 ? 3 : 0;
 }
+

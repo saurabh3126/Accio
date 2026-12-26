@@ -79,7 +79,6 @@ export function createRealtimeHub(server, db) {
     }
     matchRooms.get(matchId).add(ws);
 
-    // Replay missed balls in exact seq order if `since` was provided
     if (Number.isFinite(since)) {
       const missedRows = db
         .prepare('SELECT * FROM balls WHERE match_id = ? AND seq > ? ORDER BY seq ASC')
@@ -87,7 +86,6 @@ export function createRealtimeHub(server, db) {
 
       const formattedMissed = missedRows.map(formatBall);
 
-      // Standout feature: attach AI catch-up card if fan missed >= 4 balls
       if (formattedMissed.length >= 4) {
         const recap = generateCatchupRecap(formattedMissed);
         if (recap) {
@@ -104,7 +102,6 @@ export function createRealtimeHub(server, db) {
       }
     }
 
-    // Flush any live events buffered during replay, deduplicating by seq
     ws._replaying = false;
     while (ws._buffer.length > 0 && ws.readyState === 1) {
       const buffered = ws._buffer.shift();
@@ -129,7 +126,6 @@ export function createRealtimeHub(server, db) {
           }
         }
       } catch {
-        // Ignore malformed client frames
       }
     });
 
@@ -150,3 +146,4 @@ export function createRealtimeHub(server, db) {
 
   return { wss, broadcast, close };
 }
+

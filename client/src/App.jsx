@@ -161,7 +161,6 @@ export default function App() {
       setRealConfigured(Boolean(data.configured));
       setRealMatches(data.matches || []);
     } catch {
-      // Ignore transient errors
     } finally {
       setRealLoading(false);
     }
@@ -375,7 +374,6 @@ export default function App() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col pb-20 md:pb-8">
-      {/* Top Broadcast Utility Bar */}
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0e13]/95 backdrop-blur-md">
         <div className="pointer-events-none fixed inset-x-0 top-20 z-40 mx-auto h-24 max-w-3xl overflow-hidden">
           {reactions.map((r) => (
@@ -445,7 +443,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Hero Broadcast Scoreboard (shown for Match Sim / Predict / Lounge / Stats Q&A, hidden on Real Live Scores) */}
         {activeTab !== 'real' && (
         <div className="border-t border-white/[0.05] px-4 py-3" aria-live="polite">
           {loading ? (
@@ -484,7 +481,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Recent Balls Bead Strip + Crowd Reactions */}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2.5">
                 <div className="flex items-center gap-1.5 overflow-x-auto">
                   <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -509,7 +505,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Razor-thin Momentum Indicator */}
               <div className="mt-2.5">
                 <div className="mb-1 flex justify-between text-[10px] font-medium text-slate-500">
                   <span>{scorecard.bowlingTeam} control</span>
@@ -527,7 +522,6 @@ export default function App() {
         </div>
         )}
 
-        {/* Desktop Segmented Navigation */}
         <nav className="hidden border-t border-white/[0.06] px-4 md:flex md:gap-1" aria-label="Desktop navigation">
           {navItems.map(({ id, label }) => (
             <button
@@ -545,7 +539,6 @@ export default function App() {
         </nav>
       </header>
 
-      {/* System / Recap Banners */}
       <div className="space-y-2 px-4 pt-3">
         {errorBanner && (
           <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200" role="alert">
@@ -586,13 +579,11 @@ export default function App() {
         )}
       </div>
 
-      {/* Main Content */}
       <main className="flex-1 px-4 pt-4">
         {activeTab === 'feed' && (
           <div className="space-y-4">
             <WormChart overByOver={scorecard?.overByOver || []} />
 
-            {/* Broadcast Scorecard Tables */}
             {scorecard && (scorecard.batsmen.length > 0 || scorecard.bowlers.length > 0) && (
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
@@ -652,7 +643,6 @@ export default function App() {
               </div>
             )}
 
-            {/* Commentary Timeline */}
             <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
               <div className="border-b border-white/[0.06] px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Ball-by-Ball Commentary
@@ -938,7 +928,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation */}
       <nav
         className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-3xl border-t border-white/[0.07] bg-[#0b0e13]/95 backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
@@ -961,3 +950,4 @@ export default function App() {
     </div>
   );
 }
+

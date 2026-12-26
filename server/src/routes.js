@@ -4,7 +4,6 @@ import { computeScorecard, formatBall } from './scorecard.js';
 import { moderateChatMessage, answerMatchQuestion } from './ai.js';
 import { ingestBall } from './simulator.js';
 
-// In-memory sliding-window rate limiter (5 messages per 10 seconds per user)
 const chatTimestamps = new Map();
 
 function isChatRateLimited(userId) {
@@ -25,7 +24,6 @@ function recordChatTimestamp(userId) {
 export function createMatchesRouter(db, hub) {
   const router = express.Router();
 
-  // GET /api/matches
   router.get('/', (_req, res) => {
     const matches = db.prepare('SELECT * FROM matches ORDER BY created_at ASC').all();
     const enriched = matches.map((m) => ({
@@ -35,7 +33,6 @@ export function createMatchesRouter(db, hub) {
     res.json({ matches: enriched });
   });
 
-  // GET /api/matches/:id/balls?since=<seq>
   router.get('/:id/balls', (req, res) => {
     const matchId = req.params.id;
     const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
@@ -53,7 +50,6 @@ export function createMatchesRouter(db, hub) {
     });
   });
 
-  // POST /api/matches/:id/predictions
   router.post('/:id/predictions', requireAuth, (req, res) => {
     const matchId = req.params.id;
     const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId);
@@ -73,7 +69,6 @@ export function createMatchesRouter(db, hub) {
       return res.status(400).json({ error: `over must be an integer between 1 and ${match.total_overs}` });
     }
 
-    // Lock check: once any ball of targetOver (or beyond) has been bowled, it is locked
     const scorecard = computeScorecard(db, matchId, targetInnings);
     if (targetInnings < match.current_innings || targetOver <= scorecard.maxStartedOver) {
       return res.status(409).json({ error: `Over ${targetOver} has already started and predictions are locked` });
@@ -107,7 +102,6 @@ export function createMatchesRouter(db, hub) {
     });
   });
 
-  // GET /api/matches/:id/leaderboard
   router.get('/:id/leaderboard', (req, res) => {
     const matchId = req.params.id;
     const rows = db
@@ -127,7 +121,6 @@ export function createMatchesRouter(db, hub) {
     res.json({ leaderboard: rows });
   });
 
-  // GET /api/matches/:id/chat
   router.get('/:id/chat', (req, res) => {
     const matchId = req.params.id;
     const rows = db
@@ -136,7 +129,6 @@ export function createMatchesRouter(db, hub) {
     res.json({ messages: rows.reverse() });
   });
 
-  // POST /api/matches/:id/chat
   router.post('/:id/chat', requireAuth, async (req, res) => {
     const matchId = req.params.id;
     const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
@@ -179,7 +171,6 @@ export function createMatchesRouter(db, hub) {
     return res.status(201).json({ message: msg });
   });
 
-  // POST /api/matches/:id/ask
   router.post('/:id/ask', async (req, res) => {
     const matchId = req.params.id;
     const { question } = req.body || {};
@@ -190,7 +181,6 @@ export function createMatchesRouter(db, hub) {
     return res.json({ answer });
   });
 
-  // POST /api/matches/:id/simulate (admin only)
   router.post('/:id/simulate', requireAuth, requireAdmin, (req, res) => {
     const matchId = req.params.id;
     const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
@@ -203,3 +193,4 @@ export function createMatchesRouter(db, hub) {
 
   return router;
 }
+

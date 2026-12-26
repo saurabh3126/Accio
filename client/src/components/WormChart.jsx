@@ -31,7 +31,6 @@ export default function WormChart({ overByOver = [] }) {
       </div>
 
       <svg viewBox={`0 0 ${width} ${height}`} className="h-24 w-full overflow-visible" role="img" aria-label="Over by over scoring chart">
-        {/* Subtle horizontal reference lines */}
         <line x1="0" y1={height - 18} x2={width} y2={height - 18} stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
         <line x1="0" y1={Math.round((height - 18) / 2)} x2={width} y2={Math.round((height - 18) / 2)} stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" strokeWidth="1" />
 
@@ -57,3 +56,4 @@ export default function WormChart({ overByOver = [] }) {
     </div>
   );
 }
+

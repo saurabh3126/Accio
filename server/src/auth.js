@@ -57,7 +57,6 @@ export function createAuthRouter(db) {
 
     const passwordHash = bcrypt.hashSync(String(password), 8);
     const now = new Date().toISOString();
-    // Always assign 'fan' on public signup; admin accounts cannot be self-assigned.
     const result = db
       .prepare('INSERT INTO users (email, password_hash, name, role, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(normalizedEmail, passwordHash, String(name).trim(), 'fan', now);
@@ -98,3 +97,4 @@ export function createAuthRouter(db) {
 
   return router;
 }
+
