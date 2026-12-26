@@ -46,3 +46,8 @@ export async function getRealLiveMatches() {
     return { configured: true, error: err.message, matches: cache.matches };
   }
 }
+
+export async function getRealMatchById(matchId) {
+  const data = await getRealLiveMatches();
+  return (data.matches || []).find((m) => m.id === matchId) || null;
+}

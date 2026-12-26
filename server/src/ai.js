@@ -1,4 +1,5 @@
 import { computeScorecard } from './scorecard.js';
+import { getRealMatchById } from './liveMatches.js';
 
 const ABUSIVE_PATTERNS = [
   /\b(fuck|shit|bitch|asshole|bastard|dick|cunt|slut|whore|motherfucker|madarchod|behenchod|chutiya|bhosdike|harami|kutta|idiot|moron|stupid\s+loser)\b/i,
@@ -136,6 +137,29 @@ export async function answerMatchQuestion(db, matchId, question) {
   }
 
   const scorecard = computeScorecard(db, matchId);
+  const realMatch = !scorecard || scorecard.totalBallsRecorded === 0 ? await getRealMatchById(matchId) : null;
+
+  if (realMatch) {
+    const scoreSummary = (realMatch.score || [])
+      .map((s) => `${s.inning}: ${s.r}/${s.w} (${s.o} ov)`)
+      .join(' | ');
+    const aiReal = await callLLM(
+      'You are "Ask the Match", a strictly grounded cricket stats assistant. Answer ONLY using the provided real-match JSON. Never invent player stats or numbers not present. If missing, say: "I cannot answer that from the available live match summary."',
+      `Match JSON:\n${JSON.stringify(realMatch)}\n\nQuestion: ${q}`,
+      140
+    );
+    if (aiReal) return aiReal;
+
+    const lower = q.toLowerCase();
+    if (/(score|status|result|who won|summary|overs|runs|wickets)/.test(lower)) {
+      return `${realMatch.name}: ${scoreSummary || 'No innings score yet'}. Status: ${realMatch.status}.`;
+    }
+    if (/(venue|where|stadium)/.test(lower) && realMatch.venue) {
+      return `${realMatch.name} is at ${realMatch.venue}.`;
+    }
+    return `I cannot answer that from the available live match summary for ${realMatch.name} (${realMatch.status}).`;
+  }
+
   if (!scorecard) {
     return 'Match not found, so I cannot answer that question.';
   }

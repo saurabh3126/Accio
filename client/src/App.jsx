@@ -109,8 +109,11 @@ export default function App() {
   const [wicketAlerts, setWicketAlerts] = useState(false);
 
   const [realMatches, setRealMatches] = useState([]);
+  const [selectedRealMatch, setSelectedRealMatch] = useState(null);
   const [realConfigured, setRealConfigured] = useState(true);
   const [realLoading, setRealLoading] = useState(false);
+
+  const activeMatchId = activeTab === 'feed' ? MATCH_ID : (selectedRealMatch?.id || MATCH_ID);
 
   const lastSeqRef = useRef(-1);
   const wsRef = useRef(null);
@@ -159,7 +162,11 @@ export default function App() {
     try {
       const data = await apiFetch('/api/live-matches');
       setRealConfigured(Boolean(data.configured));
-      setRealMatches(data.matches || []);
+      const list = data.matches || [];
+      setRealMatches(list);
+      if (list.length > 0) {
+        setSelectedRealMatch((prev) => (prev ? list.find((m) => m.id === prev.id) || list[0] : list[0]));
+      }
     } catch {
     } finally {
       setRealLoading(false);
@@ -167,11 +174,23 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (activeTab !== 'real') return;
     fetchRealMatches();
     const id = setInterval(fetchRealMatches, 30_000);
     return () => clearInterval(id);
-  }, [activeTab]);
+  }, []);
+
+  useEffect(() => {
+    if (!activeMatchId) return;
+    Promise.all([
+      apiFetch(`/api/matches/${activeMatchId}/chat`),
+      apiFetch(`/api/matches/${activeMatchId}/leaderboard`),
+    ])
+      .then(([c, l]) => {
+        setChatMessages(c.messages || []);
+        setLeaderboard(l.leaderboard || []);
+      })
+      .catch(() => {});
+  }, [activeMatchId]);
 
   useEffect(() => {
     let reconnectTimer = null;
@@ -270,19 +289,24 @@ export default function App() {
   async function handlePredict(e) {
     e.preventDefault();
     if (!user) return setShowAuth(true);
-    if (!scorecard) return;
+    const targetOver = activeTab === 'feed'
+      ? (scorecard?.nextPredictableOver ?? 1)
+      : (Math.floor(Number(selectedRealMatch?.score?.at(-1)?.o || 0)) + 1);
+    const targetInnings = activeTab === 'feed'
+      ? (scorecard?.innings ?? 1)
+      : Math.max(1, selectedRealMatch?.score?.length || 1);
     setPredStatus('');
     try {
-      await apiFetch(`/api/matches/${MATCH_ID}/predictions`, {
+      await apiFetch(`/api/matches/${activeMatchId}/predictions`, {
         method: 'POST',
         body: JSON.stringify({
-          innings: scorecard.innings,
-          over: scorecard.nextPredictableOver,
+          innings: targetInnings,
+          over: targetOver,
           bucket: selectedBucket,
         }),
       });
-      setPredStatus(`Prediction locked: ${selectedBucket} runs for Over ${scorecard.nextPredictableOver}`);
-      const lb = await apiFetch(`/api/matches/${MATCH_ID}/leaderboard`);
+      setPredStatus(`Prediction locked: ${selectedBucket} runs for Over ${targetOver}`);
+      const lb = await apiFetch(`/api/matches/${activeMatchId}/leaderboard`);
       setLeaderboard(lb.leaderboard || []);
     } catch (err) {
       setPredStatus(err.message);
@@ -296,10 +320,13 @@ export default function App() {
     if (!text) return;
     setChatError('');
     try {
-      await apiFetch(`/api/matches/${MATCH_ID}/chat`, {
+      const res = await apiFetch(`/api/matches/${activeMatchId}/chat`, {
         method: 'POST',
         body: JSON.stringify({ text }),
       });
+      if (activeMatchId !== MATCH_ID && res.message) {
+        setChatMessages((prev) => [...prev, res.message].slice(-60));
+      }
       setChatInput('');
     } catch (err) {
       setChatError(err.message);
@@ -313,7 +340,7 @@ export default function App() {
     setAskInput('');
     setAskHistory((prev) => [...prev, { role: 'user', text: q }]);
     try {
-      const data = await apiFetch(`/api/matches/${MATCH_ID}/ask`, {
+      const data = await apiFetch(`/api/matches/${activeMatchId}/ask`, {
         method: 'POST',
         body: JSON.stringify({ question: q }),
       });
@@ -445,7 +472,40 @@ export default function App() {
 
         {activeTab !== 'real' && (
         <div className="border-t border-white/[0.05] px-4 py-3" aria-live="polite">
-          {loading ? (
+          {activeTab !== 'feed' && selectedRealMatch ? (
+            <div>
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-[11px] font-extrabold tracking-tight text-white">
+                    {(selectedRealMatch.teams?.[0] || 'LIVE').slice(0, 3).toUpperCase()}
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-slate-400">
+                      {selectedRealMatch.name}
+                    </div>
+                    {selectedRealMatch.score?.at(-1) ? (
+                      <div className="flex items-baseline gap-2">
+                        <span className="tabular-nums text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                          {selectedRealMatch.score.at(-1).r}/{selectedRealMatch.score.at(-1).w}
+                        </span>
+                        <span className="tabular-nums text-xs font-medium text-slate-400">
+                          ({selectedRealMatch.score.at(-1).o} ov)
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-sm font-semibold text-white">{selectedRealMatch.status}</div>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                    {selectedRealMatch.matchType || 'MATCH'}
+                  </div>
+                  <div className="text-xs font-medium text-slate-300">{selectedRealMatch.status}</div>
+                </div>
+              </div>
+            </div>
+          ) : loading ? (
             <div className="h-16 animate-pulse rounded-lg bg-[#12161f]" />
           ) : scorecard ? (
             <div>
@@ -709,10 +769,25 @@ export default function App() {
               </div>
             ) : (
               <div className="grid gap-2.5 md:grid-cols-2">
-                {realMatches.map((m) => (
-                  <div key={m.id} className="rounded-lg border border-white/[0.07] bg-[#12161f] p-3.5">
+                {realMatches.map((m) => {
+                  const isSelected = selectedRealMatch?.id === m.id;
+                  return (
+                  <button
+                    type="button"
+                    key={m.id}
+                    onClick={() => {
+                      setSelectedRealMatch(m);
+                      setAskHistory([]);
+                      setPredStatus('');
+                    }}
+                    className={`rounded-lg border p-3.5 text-left transition ${
+                      isSelected
+                        ? 'border-emerald-500/60 bg-emerald-500/[0.06]'
+                        : 'border-white/[0.07] bg-[#12161f] hover:border-white/20'
+                    }`}
+                  >
                     <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
-                      <span className="text-slate-500">{m.matchType || 'MATCH'}</span>
+                      <span className="text-slate-500">{m.matchType || 'MATCH'}{isSelected ? ' • ACTIVE' : ''}</span>
                       <span className={m.matchStarted && !m.matchEnded ? 'text-rose-400' : 'text-slate-400'}>
                         {m.matchStarted && !m.matchEnded ? '● LIVE' : m.matchEnded ? 'FINAL' : 'UPCOMING'}
                       </span>
@@ -731,24 +806,29 @@ export default function App() {
                       </div>
                     )}
                     <div className="mt-2 text-[11px] font-medium text-emerald-400">{m.status}</div>
-                  </div>
-                ))}
+                  </button>
+                  );
+                })}
               </div>
             )}
           </div>
         )}
 
-        {activeTab === 'predict' && (
+        {activeTab === 'predict' && (() => {
+          const displayNextOver = selectedRealMatch
+            ? Math.floor(Number(selectedRealMatch.score?.at(-1)?.o || 0)) + 1
+            : (scorecard?.nextPredictableOver ?? 1);
+          return (
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-lg border border-white/[0.07] bg-[#12161f] p-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-white">
-                  Over {scorecard?.nextPredictableOver ?? 1} Runs
+                  Over {displayNextOver} Runs
                 </h2>
                 <span className="text-[11px] text-slate-400">10 pts exact • 3 pts near</span>
               </div>
 
-              {avgRecentOver && (
+              {!selectedRealMatch && avgRecentOver && (
                 <p className="mt-2 text-xs text-slate-400">
                   Recent {recentOvers.length}-over avg: <span className="tabular-nums font-semibold text-slate-200">{avgRecentOver} runs/ov</span>
                 </p>
@@ -775,7 +855,7 @@ export default function App() {
                   type="submit"
                   className="w-full rounded-md bg-white py-2 text-xs font-semibold text-[#0b0e13] transition hover:bg-slate-200"
                 >
-                  {user ? `Lock Over ${scorecard?.nextPredictableOver ?? 1} Pick` : 'Sign in to Predict'}
+                  {user ? `Lock Over ${displayNextOver} Pick` : 'Sign in to Predict'}
                 </button>
               </form>
 
@@ -803,7 +883,8 @@ export default function App() {
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {activeTab === 'chat' && (
           <div className="flex h-[58vh] flex-col overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">

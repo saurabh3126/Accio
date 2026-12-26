@@ -3,6 +3,27 @@ import { requireAuth, requireAdmin } from './auth.js';
 import { computeScorecard, formatBall } from './scorecard.js';
 import { moderateChatMessage, answerMatchQuestion } from './ai.js';
 import { ingestBall } from './simulator.js';
+import { getRealMatchById } from './liveMatches.js';
+
+async function ensureMatchExists(db, matchId) {
+  let match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId);
+  if (match) return match;
+
+  const real = await getRealMatchById(matchId);
+  if (!real) return null;
+
+  const teamA = real.teams?.[0] || 'Team A';
+  const teamB = real.teams?.[1] || 'Team B';
+  const totalOvers = real.matchType === 'odi' ? 50 : real.matchType === 'test' ? 90 : 20;
+  const now = new Date().toISOString();
+
+  db.prepare(
+    `INSERT OR IGNORE INTO matches (id, title, team_a, team_b, status, current_innings, total_overs, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(real.id, real.name, teamA, teamB, real.status || 'live', Math.max(1, real.score?.length || 1), totalOvers, now);
+
+  return db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId);
+}
 
 const chatTimestamps = new Map();
 
@@ -50,9 +71,9 @@ export function createMatchesRouter(db, hub) {
     });
   });
 
-  router.post('/:id/predictions', requireAuth, (req, res) => {
+  router.post('/:id/predictions', requireAuth, async (req, res) => {
     const matchId = req.params.id;
-    const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId);
+    const match = await ensureMatchExists(db, matchId);
     if (!match) {
       return res.status(404).json({ error: 'Match not found' });
     }
@@ -131,7 +152,7 @@ export function createMatchesRouter(db, hub) {
 
   router.post('/:id/chat', requireAuth, async (req, res) => {
     const matchId = req.params.id;
-    const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
+    const match = await ensureMatchExists(db, matchId);
     if (!match) {
       return res.status(404).json({ error: 'Match not found' });
     }
