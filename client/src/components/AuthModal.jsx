@@ -61,7 +61,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
-                className="w-full rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-orange-500 focus:outline-none"
               />
             </div>
           )}
@@ -73,7 +73,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="fan@krikbuzz.live"
-              className="w-full rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-orange-500 focus:outline-none"
             />
           </div>
           <div>
@@ -85,7 +85,7 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••"
-              className="w-full rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-orange-500 focus:outline-none"
             />
           </div>
           <button

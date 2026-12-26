@@ -26,7 +26,7 @@ const MATCH_ID = 'demo';
 
 const CREST_PALETTE = [
   'bg-sky-600 text-white',
-  'bg-emerald-600 text-white',
+  'bg-orange-600 text-white',
   'bg-amber-400 text-slate-950',
   'bg-rose-600 text-white',
   'bg-indigo-600 text-white',
@@ -75,14 +75,14 @@ function BallBead({ ball, compact = false }) {
   }
   if (ball.runs === 6) {
     return (
-      <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-emerald-500 font-mono font-bold text-slate-950 shadow-sm shadow-emerald-950/50 ${size}`}>
+      <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-orange-500 font-mono font-bold text-slate-950 shadow-sm shadow-orange-950/50 ${size}`}>
         6
       </span>
     );
   }
   if (ball.runs === 4) {
     return (
-      <span className={`inline-flex shrink-0 items-center justify-center rounded-full border border-emerald-500/50 bg-emerald-500/15 font-mono font-bold text-emerald-400 ${size}`}>
+      <span className={`inline-flex shrink-0 items-center justify-center rounded-full border border-orange-500/50 bg-orange-500/15 font-mono font-bold text-orange-400 ${size}`}>
         4
       </span>
     );
@@ -424,7 +424,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0b0e13] bg-[radial-gradient(ellipse_80%_40%_at_50%_-10%,rgba(16,185,129,0.09),transparent)]">
+    <div className="min-h-screen bg-[#0b0e13] bg-[radial-gradient(ellipse_80%_40%_at_50%_-10%,rgba(249,115,22,0.11),transparent)]">
       <div className="mx-auto flex min-h-screen max-w-4xl flex-col pb-20 md:pb-10">
         <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0e13]/90 backdrop-blur-xl">
           <div className="pointer-events-none fixed inset-x-0 top-20 z-40 mx-auto h-24 max-w-4xl overflow-hidden">
@@ -438,7 +438,7 @@ export default function App() {
           <div className="flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2">
-                <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="inline-block h-2 w-2 rounded-full bg-orange-400" />
                 <span className="text-sm font-extrabold tracking-tight text-white">KRIKBUZZ</span>
               </div>
               <span className="h-3.5 w-px bg-white/10" />
@@ -459,7 +459,7 @@ export default function App() {
                 aria-label="Toggle wicket notifications"
                 className={`rounded-lg border p-1.5 transition ${
                   wicketAlerts
-                    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                    ? 'border-orange-500/30 bg-orange-500/15 text-orange-400'
                     : 'border-white/[0.07] bg-white/[0.02] text-slate-400 hover:text-white'
                 }`}
               >
@@ -483,7 +483,7 @@ export default function App() {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
                 >
-                  <User className="h-3.5 w-3.5 text-emerald-400" />
+                  <User className="h-3.5 w-3.5 text-orange-400" />
                   <span className="max-w-[90px] truncate">{user.name}</span>
                   <LogOut className="h-3 w-3 text-slate-500" />
                 </button>
@@ -515,7 +515,7 @@ export default function App() {
                         <span>{selectedRealMatch.name}</span>
                         <button
                           onClick={() => setActiveTab('real')}
-                          className="text-emerald-400 underline-offset-2 hover:underline"
+                          className="text-orange-400 underline-offset-2 hover:underline"
                         >
                           Switch
                         </button>
@@ -535,7 +535,7 @@ export default function App() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-orange-400">
                       {selectedRealMatch.matchType || 'MATCH'}
                     </div>
                     <div className="text-xs font-medium text-slate-300">{selectedRealMatch.status}</div>
@@ -608,7 +608,7 @@ export default function App() {
                     </div>
                     <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
                       <div
-                        className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                        className="h-full rounded-full bg-orange-500 transition-all duration-500"
                         style={{ width: `${momentumPct}%` }}
                       />
                     </div>
@@ -625,11 +625,11 @@ export default function App() {
                 onClick={() => setActiveTab(id)}
                 className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
                   activeTab === id
-                    ? 'border-emerald-400 text-white'
+                    ? 'border-orange-400 text-white'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Icon className={`h-3.5 w-3.5 ${activeTab === id ? 'text-emerald-400' : 'text-slate-500'}`} />
+                <Icon className={`h-3.5 w-3.5 ${activeTab === id ? 'text-orange-400' : 'text-slate-500'}`} />
                 {label}
               </button>
             ))}
@@ -700,7 +700,7 @@ export default function App() {
                           <tr key={b.name}>
                             <td className="truncate px-3.5 py-2.5 font-medium text-slate-200">
                               {b.name}
-                              {!b.out && <span className="ml-1 text-emerald-400">*</span>}
+                              {!b.out && <span className="ml-1 text-orange-400">*</span>}
                             </td>
                             <td className="tabular-nums px-2 py-2.5 text-right font-bold text-white">{b.runs}</td>
                             <td className="tabular-nums px-2 py-2.5 text-right text-slate-400">{b.balls}</td>
@@ -851,7 +851,7 @@ export default function App() {
                         }}
                         className={`group rounded-xl border p-4 text-left transition ${
                           isSelected
-                            ? 'border-emerald-500/50 bg-[#141c24] shadow-lg shadow-emerald-950/20'
+                            ? 'border-orange-500/50 bg-[#141c24] shadow-lg shadow-orange-950/20'
                             : 'border-white/[0.07] bg-[#12161f] hover:border-white/20 hover:bg-[#151a25]'
                         }`}
                       >
@@ -903,9 +903,9 @@ export default function App() {
                         </div>
 
                         <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] pt-2.5 text-[11px]">
-                          <span className="truncate pr-2 font-medium text-emerald-400">{m.status}</span>
+                          <span className="truncate pr-2 font-medium text-orange-400">{m.status}</span>
                           {isSelected && (
-                            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-emerald-300">
+                            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-orange-300">
                               <Check className="h-3 w-3" /> Active
                             </span>
                           )}
@@ -930,7 +930,7 @@ export default function App() {
                       <h2 className="text-sm font-bold text-white">Predict Over {displayNextOver}</h2>
                       <p className="mt-0.5 text-xs text-slate-400">10 pts exact bucket • 3 pts adjacent</p>
                     </div>
-                    <Target className="h-4 w-4 text-emerald-400" />
+                    <Target className="h-4 w-4 text-orange-400" />
                   </div>
 
                   {!selectedRealMatch && avgRecentOver && (
@@ -952,7 +952,7 @@ export default function App() {
                           onClick={() => setSelectedBucket(b.id)}
                           className={`rounded-lg border py-3 text-center transition ${
                             selectedBucket === b.id
-                              ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
+                              ? 'border-orange-500 bg-orange-500/15 text-orange-300'
                               : 'border-white/10 bg-[#0b0e13] text-slate-300 hover:border-white/20'
                           }`}
                         >
@@ -969,7 +969,7 @@ export default function App() {
                     </button>
                   </form>
 
-                  {predStatus && <p className="mt-3 text-xs font-medium text-emerald-400">{predStatus}</p>}
+                  {predStatus && <p className="mt-3 text-xs font-medium text-orange-400">{predStatus}</p>}
                 </div>
 
                 <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
@@ -1047,7 +1047,7 @@ export default function App() {
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder={user ? 'Write a message...' : 'Sign in to join the lounge...'}
-                  className="flex-1 rounded-lg border border-white/10 bg-[#0b0e13] px-3.5 py-2 text-xs text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                  className="flex-1 rounded-lg border border-white/10 bg-[#0b0e13] px-3.5 py-2 text-xs text-white placeholder:text-slate-600 focus:border-orange-500 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1124,7 +1124,7 @@ export default function App() {
                   value={askInput}
                   onChange={(e) => setAskInput(e.target.value)}
                   placeholder="Ask a match question..."
-                  className="flex-1 rounded-lg border border-white/10 bg-[#0b0e13] px-3.5 py-2 text-xs text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                  className="flex-1 rounded-lg border border-white/10 bg-[#0b0e13] px-3.5 py-2 text-xs text-white placeholder:text-slate-600 focus:border-orange-500 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1150,7 +1150,7 @@ export default function App() {
                 activeTab === id ? 'text-white' : 'text-slate-500 hover:text-slate-300'
               }`}
             >
-              <Icon className={`h-4 w-4 ${activeTab === id ? 'text-emerald-400' : ''}`} />
+              <Icon className={`h-4 w-4 ${activeTab === id ? 'text-orange-400' : ''}`} />
               {label}
             </button>
           ))}

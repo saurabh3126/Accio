@@ -22,7 +22,7 @@ export default function WormChart({ overByOver = [] }) {
         </span>
         <div className="flex items-center gap-3 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> 6+
+            <span className="h-2 w-2 rounded-full bg-orange-400" /> 6+
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-rose-500" /> Wicket
@@ -38,7 +38,7 @@ export default function WormChart({ overByOver = [] }) {
           const barHeight = Math.max(3, Math.round((ov.runs / maxRuns) * (height - 28)));
           const x = 6 + idx * (barWidth + 4);
           const y = height - 18 - barHeight;
-          const fill = ov.runs >= 11 ? '#22c55e' : ov.runs >= 6 ? '#38bdf8' : '#475569';
+          const fill = ov.runs >= 11 ? '#f97316' : ov.runs >= 6 ? '#38bdf8' : '#475569';
 
           return (
             <g key={ov.over}>
