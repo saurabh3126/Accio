@@ -5,10 +5,12 @@ import {
   BellOff,
   Bot,
   Flame,
+  Globe,
   LogOut,
   MessageCircle,
   Mic,
   MicOff,
+  RefreshCw,
   Send,
   ShieldAlert,
   Sparkles,
@@ -78,6 +80,11 @@ export default function App() {
   // Bonus: Wicket Push Notifications
   const [wicketAlerts, setWicketAlerts] = useState(false);
 
+  // Real-world live matches (CricAPI)
+  const [realMatches, setRealMatches] = useState([]);
+  const [realConfigured, setRealConfigured] = useState(true);
+  const [realLoading, setRealLoading] = useState(false);
+
   const lastSeqRef = useRef(-1);
   const wsRef = useRef(null);
   const wicketAlertsRef = useRef(false);
@@ -122,6 +129,26 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  async function fetchRealMatches() {
+    setRealLoading(true);
+    try {
+      const data = await apiFetch('/api/live-matches');
+      setRealConfigured(Boolean(data.configured));
+      setRealMatches(data.matches || []);
+    } catch {
+      // Ignore transient errors
+    } finally {
+      setRealLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab !== 'real') return;
+    fetchRealMatches();
+    const id = setInterval(fetchRealMatches, 30_000);
+    return () => clearInterval(id);
+  }, [activeTab]);
 
   // WebSocket connection with automatic reconnect & since=<lastSeq> replay
   useEffect(() => {
@@ -738,12 +765,73 @@ export default function App() {
             </form>
           </div>
         )}
+
+        {activeTab === 'real' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Real-World Live Matches
+              </h2>
+              <button
+                onClick={fetchRealMatches}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+              >
+                <RefreshCw className={`h-3 w-3 ${realLoading ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
+
+            {!realConfigured ? (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-100">
+                <p className="font-semibold text-amber-300">CRICAPI_KEY not configured yet</p>
+                <p className="mt-1 text-slate-300">
+                  Add a free <code>CRICAPI_KEY</code> from{' '}
+                  <a href="https://cricketdata.org" target="_blank" rel="noreferrer" className="underline text-emerald-300">
+                    cricketdata.org
+                  </a>{' '}
+                  in your Render Environment Variables (or <code>server/.env</code>) to stream live international &amp; league scores here.
+                </p>
+              </div>
+            ) : realLoading && realMatches.length === 0 ? (
+              <div className="h-24 animate-pulse rounded-xl bg-slate-900" />
+            ) : realMatches.length === 0 ? (
+              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-center text-xs text-slate-400">
+                No live matches returned right now.
+              </div>
+            ) : (
+              realMatches.map((m) => (
+                <div key={m.id} className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="uppercase">{m.matchType || 'MATCH'}</span>
+                    <span className={m.matchStarted && !m.matchEnded ? 'font-semibold text-emerald-400' : 'text-slate-400'}>
+                      {m.matchStarted && !m.matchEnded ? 'LIVE' : m.matchEnded ? 'RESULT' : 'UPCOMING'}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-sm font-bold text-white">{m.name}</div>
+                  {m.score?.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {m.score.map((s, idx) => (
+                        <div key={idx} className="flex justify-between text-xs text-slate-200">
+                          <span className="truncate pr-2 text-slate-400">{s.inning}</span>
+                          <span className="font-mono font-bold text-emerald-400">
+                            {s.r}/{s.w} ({s.o} ov)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-2 text-xs text-sky-300">{m.status}</div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </main>
 
       {/* Mobile-First Bottom Navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-2xl border-t border-slate-800 bg-[#090d16]/95 backdrop-blur-md" aria-label="Primary navigation">
         {[
           { id: 'feed', label: 'Feed', icon: Activity },
+          { id: 'real', label: 'Real', icon: Globe },
           { id: 'predict', label: 'Predict', icon: Flame },
           { id: 'chat', label: 'Chat', icon: MessageCircle },
           { id: 'ask', label: 'Ask AI', icon: Bot },

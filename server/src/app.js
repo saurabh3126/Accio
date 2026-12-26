@@ -9,6 +9,7 @@ import { createAuthRouter } from './auth.js';
 import { createMatchesRouter } from './routes.js';
 import { createRealtimeHub } from './realtime.js';
 import { startDemoSimulator } from './simulator.js';
+import { getRealLiveMatches } from './liveMatches.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +32,12 @@ export function createApp(options = {}) {
   // Required contract: GET /api/health
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  // Real-world live cricket scores (powered by CricAPI when CRICAPI_KEY is set)
+  app.get('/api/live-matches', async (_req, res) => {
+    const data = await getRealLiveMatches();
+    res.json(data);
   });
 
   app.use('/api/auth', createAuthRouter(db));
