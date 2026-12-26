@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "test": "node --test tests/contract.test.js tests/ws-load.test.js"
+    "test": "node --test tests/contract.test.js tests/ws-load.test.js tests/g1-g2.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

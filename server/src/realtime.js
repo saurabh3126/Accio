@@ -6,14 +6,20 @@ import { generateCatchupRecap } from './ai.js';
 /**
  * WebSocket hub with ordered reconnect replay (since=<seq>) and optional Redis pub/sub (G1).
  */
-export function createRealtimeHub(server, db) {
+export function createRealtimeHub(server, db, options = {}) {
   const wss = new WebSocketServer({ server, path: '/ws' });
-  const matchRooms = new Map(); // matchId -> Set<ws>
+  const matchRooms = new Map();
 
   let redisPub = null;
   let redisSub = null;
+  const customPubSub = options.pubsub || null;
 
-  if (process.env.REDIS_URL) {
+  if (customPubSub) {
+    customPubSub.subscribe((channel, message) => {
+      const matchId = channel.split(':')[1];
+      localBroadcast(matchId, JSON.parse(message));
+    });
+  } else if (process.env.REDIS_URL) {
     try {
       redisPub = new Redis(process.env.REDIS_URL, { lazyConnect: true });
       redisSub = new Redis(process.env.REDIS_URL, { lazyConnect: true });
@@ -54,8 +60,12 @@ export function createRealtimeHub(server, db) {
   }
 
   function broadcast(matchId, payload) {
-    if (redisPub && redisPub.status === 'ready') {
-      redisPub.publish(`match:${matchId}:events`, JSON.stringify(payload)).catch(() => {
+    const channel = `match:${matchId}:events`;
+    const encoded = JSON.stringify(payload);
+    if (customPubSub) {
+      customPubSub.publish(channel, encoded);
+    } else if (redisPub && redisPub.status === 'ready') {
+      redisPub.publish(channel, encoded).catch(() => {
         localBroadcast(matchId, payload);
       });
     } else {

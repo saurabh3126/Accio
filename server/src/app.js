@@ -18,13 +18,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  */
 export function createApp(options = {}) {
   const dbPath = options.dbPath ?? process.env.DB_PATH ?? './data/krikbuzz.db';
-  const startSimulator = options.startSimulator ?? true;
+  const startSimulator = options.startSimulator ?? (process.env.DISABLE_SIMULATOR !== 'true');
   const simulatorIntervalMs = options.simulatorIntervalMs ?? Number(process.env.SIMULATOR_INTERVAL_MS || 2500);
 
   const db = initDatabase(dbPath);
   const app = express();
   const server = http.createServer(app);
-  const hub = createRealtimeHub(server, db);
+  const hub = createRealtimeHub(server, db, { pubsub: options.pubsub });
 
   app.use(cors());
   app.use(express.json());
