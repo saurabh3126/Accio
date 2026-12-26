@@ -106,6 +106,7 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [activeTab, setActiveTab] = useState('real');
   const [realFilter, setRealFilter] = useState('all');
+  const [feedFilter, setFeedFilter] = useState('all');
 
   const [scorecard, setScorecard] = useState(null);
   const [balls, setBalls] = useState([]);
@@ -603,17 +604,39 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="mt-2.5">
-                    <div className="mb-1 flex justify-between text-[10px] font-medium text-slate-500">
-                      <span>{scorecard.bowlingTeam} control</span>
-                      <span>{scorecard.battingTeam} momentum</span>
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <div className="mb-1 flex justify-between text-[10px] font-medium text-slate-500">
+                        <span>{scorecard.bowlingTeam} control</span>
+                        <span>{scorecard.battingTeam} momentum</span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                        <div
+                          className="h-full rounded-full bg-orange-500 transition-all duration-500"
+                          style={{ width: `${momentumPct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                      <div
-                        className="h-full rounded-full bg-orange-500 transition-all duration-500"
-                        style={{ width: `${momentumPct}%` }}
-                      />
-                    </div>
+
+                    {scorecard.winProbability && (
+                      <div>
+                        <div className="mb-1 flex justify-between text-[10px] font-semibold">
+                          <span className="text-orange-400">
+                            {scorecard.battingTeam} {scorecard.winProbability.batting}%
+                          </span>
+                          <span className="text-slate-500">Win Prob</span>
+                          <span className="text-sky-400">
+                            {scorecard.bowlingTeam} {scorecard.winProbability.bowling}%
+                          </span>
+                        </div>
+                        <div className="flex h-1 w-full overflow-hidden rounded-full bg-sky-500/40">
+                          <div
+                            className="h-full bg-orange-500 transition-all duration-500"
+                            style={{ width: `${scorecard.winProbability.batting}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : null}
@@ -743,16 +766,42 @@ export default function App() {
               )}
 
               <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
-                <div className="border-b border-white/[0.06] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Ball-by-Ball Commentary
-                </div>
-                {recentBalls.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-500">
-                    Waiting for the first delivery...
+                <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Ball-by-Ball Commentary
+                  </span>
+                  <div className="flex rounded-md border border-white/[0.08] bg-[#0b0e13] p-0.5 text-[10px] font-semibold">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'highlights', label: '4s, 6s & W' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setFeedFilter(f.id)}
+                        className={`rounded px-2 py-0.5 transition ${
+                          feedFilter === f.id ? 'bg-orange-500/20 text-orange-300' : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
                   </div>
-                ) : (
+                </div>
+                {(() => {
+                  const displayedBalls = feedFilter === 'highlights'
+                    ? recentBalls.filter((b) => b.wicket || b.runs === 4 || b.runs === 6)
+                    : recentBalls;
+                  if (displayedBalls.length === 0) {
+                    return (
+                      <div className="p-6 text-center text-xs text-slate-500">
+                        {feedFilter === 'highlights' ? 'No boundaries or wickets yet.' : 'Waiting for the first delivery...'}
+                      </div>
+                    );
+                  }
+                  return (
                   <div className="divide-y divide-white/[0.05]">
-                    {recentBalls.map((b) => (
+                    {displayedBalls.map((b) => (
                       <div key={b.seq} className="flex items-start gap-3 px-4 py-3">
                         <BallBead ball={b} />
                         <div className="min-w-0 flex-1">
@@ -770,7 +819,8 @@ export default function App() {
                       </div>
                     ))}
                   </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -941,10 +991,26 @@ export default function App() {
                     <Target className="h-4 w-4 text-orange-400" />
                   </div>
 
-                  {!selectedRealMatch && avgRecentOver && (
-                    <p className="mt-3 rounded-lg bg-[#0b0e13] px-3 py-2 text-xs text-slate-400">
-                      Recent {recentOvers.length}-over avg: <span className="tabular-nums font-semibold text-white">{avgRecentOver} runs/ov</span>
-                    </p>
+                  {!selectedRealMatch && scorecard && (
+                    <div className="mt-3 rounded-lg bg-[#0b0e13] px-3 py-2.5 text-xs">
+                      <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Current Over Progress</span>
+                        <span className="tabular-nums font-semibold text-orange-300">
+                          Ball {scorecard.ballsInCurrentOver ?? 0} of 6
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                        <div
+                          className="h-full rounded-full bg-orange-500 transition-all duration-300"
+                          style={{ width: `${Math.round(((scorecard.ballsInCurrentOver ?? 0) / 6) * 100)}%` }}
+                        />
+                      </div>
+                      {avgRecentOver && (
+                        <p className="mt-2 text-[11px] text-slate-400">
+                          Recent {recentOvers.length}-over avg: <span className="tabular-nums font-semibold text-white">{avgRecentOver} runs/ov</span>
+                        </p>
+                      )}
+                    </div>
                   )}
 
                   <form onSubmit={handlePredict} className="mt-4 space-y-3">
@@ -1008,6 +1074,11 @@ export default function App() {
                               {idx + 1}
                             </span>
                             <span className="font-medium text-slate-200">{row.name}</span>
+                            {row.streak >= 2 && (
+                              <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-semibold text-orange-300">
+                                🔥 {row.streak}x
+                              </span>
+                            )}
                           </div>
                           <span className="tabular-nums font-bold text-white">{row.points} pts</span>
                         </div>

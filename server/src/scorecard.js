@@ -63,6 +63,9 @@ export function computeScorecard(db, matchId, innings = null) {
   const recentWickets = recent12.reduce((sum, b) => sum + (b.wicket ? 1 : 0), 0);
   const rawMomentum = recentRuns - recentWickets * 7;
   const momentum = Math.max(-100, Math.min(100, Math.round((rawMomentum / 24) * 100)));
+  const rawWinPct = Math.round(50 + (runRate - 7.5) * 4 - wickets * 4.5 + (momentum / 20));
+  const battingWinPct = legalBalls === 0 ? 50 : Math.max(8, Math.min(92, rawWinPct));
+  const bowlingWinPct = 100 - battingWinPct;
 
   const batsmen = Array.from(batsmenMap.values())
     .map((b) => ({
@@ -100,6 +103,11 @@ export function computeScorecard(db, matchId, innings = null) {
     nextPredictableOver,
     runRate,
     momentum,
+    winProbability: {
+      batting: battingWinPct,
+      bowling: bowlingWinPct,
+    },
+    ballsInCurrentOver: remBalls,
     totalBallsRecorded: balls.length,
     lastBall: balls.length ? formatBall(balls[balls.length - 1]) : null,
     batsmen,

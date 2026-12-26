@@ -139,7 +139,26 @@ export function createMatchesRouter(db, hub) {
       )
       .all(matchId);
 
-    res.json({ leaderboard: rows });
+    const settledPreds = db
+      .prepare('SELECT user_id, points_awarded FROM predictions WHERE match_id = ? AND settled = 1 ORDER BY id DESC')
+      .all(matchId);
+    const streakMap = new Map();
+    const endedSet = new Set();
+    for (const p of settledPreds) {
+      if (endedSet.has(p.user_id)) continue;
+      if (p.points_awarded > 0) {
+        streakMap.set(p.user_id, (streakMap.get(p.user_id) || 0) + 1);
+      } else {
+        endedSet.add(p.user_id);
+      }
+    }
+
+    const enriched = rows.map((r) => ({
+      ...r,
+      streak: streakMap.get(r.userId) || 0,
+    }));
+
+    res.json({ leaderboard: enriched });
   });
 
   router.get('/:id/chat', (req, res) => {
