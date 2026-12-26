@@ -81,7 +81,7 @@ function BallBead({ ball, compact = false }) {
 export default function App() {
   const [user, setUser] = useState(() => getSavedAuth().user);
   const [showAuth, setShowAuth] = useState(false);
-  const [activeTab, setActiveTab] = useState('feed');
+  const [activeTab, setActiveTab] = useState('real');
 
   const [scorecard, setScorecard] = useState(null);
   const [balls, setBalls] = useState([]);
@@ -366,8 +366,8 @@ export default function App() {
   const momentumPct = scorecard ? Math.round(((scorecard.momentum + 100) / 200) * 100) : 50;
 
   const navItems = [
-    { id: 'feed', label: 'Match', icon: Activity },
-    { id: 'real', label: 'Real Scores', icon: Globe },
+    { id: 'real', label: 'Live Scores', icon: Globe },
+    { id: 'feed', label: 'Match Sim', icon: Activity },
     { id: 'predict', label: 'Predict', icon: Target },
     { id: 'chat', label: 'Lounge', icon: MessageSquare },
     { id: 'ask', label: 'Stats Q&A', icon: Search },
@@ -445,7 +445,8 @@ export default function App() {
           </div>
         </div>
 
-        {/* Hero Broadcast Scoreboard */}
+        {/* Hero Broadcast Scoreboard (shown for Match Sim / Predict / Lounge / Stats Q&A, hidden on Real Live Scores) */}
+        {activeTab !== 'real' && (
         <div className="border-t border-white/[0.05] px-4 py-3" aria-live="polite">
           {loading ? (
             <div className="h-16 animate-pulse rounded-lg bg-[#12161f]" />
@@ -524,6 +525,7 @@ export default function App() {
             </div>
           ) : null}
         </div>
+        )}
 
         {/* Desktop Segmented Navigation */}
         <nav className="hidden border-t border-white/[0.06] px-4 md:flex md:gap-1" aria-label="Desktop navigation">

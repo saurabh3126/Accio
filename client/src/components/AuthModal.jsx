@@ -28,18 +28,6 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
     }
   }
 
-  function fillDemo(type) {
-    setMode('login');
-    setError('');
-    if (type === 'admin') {
-      setEmail('admin@krikbuzz.live');
-      setPassword('admin123');
-    } else {
-      setEmail('fan@krikbuzz.live');
-      setPassword('fan123');
-    }
-  }
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Account sign in">
       <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#12161f] p-6 shadow-2xl">
@@ -54,15 +42,6 @@ export default function AuthModal({ onClose, onAuthSuccess }) {
           </div>
           <button onClick={onClose} aria-label="Close modal" className="rounded-md p-1.5 text-slate-400 transition hover:bg-white/5 hover:text-white">
             <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="mb-4 grid grid-cols-2 gap-2 text-xs">
-          <button type="button" onClick={() => fillDemo('fan')} className="rounded-md border border-white/10 bg-white/[0.03] py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.07]">
-            Use Demo Fan
-          </button>
-          <button type="button" onClick={() => fillDemo('admin')} className="rounded-md border border-white/10 bg-white/[0.03] py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.07]">
-            Use Demo Admin
           </button>
         </div>
 
