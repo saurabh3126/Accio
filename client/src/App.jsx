@@ -135,6 +135,7 @@ export default function App() {
   const [realMatches, setRealMatches] = useState([]);
   const [selectedRealMatch, setSelectedRealMatch] = useState(null);
   const [realConfigured, setRealConfigured] = useState(true);
+  const [realError, setRealError] = useState('');
   const [realLoading, setRealLoading] = useState(false);
 
   const activeMatchId = activeTab === 'feed' ? MATCH_ID : (selectedRealMatch?.id || MATCH_ID);
@@ -180,6 +181,7 @@ export default function App() {
     try {
       const data = await apiFetch('/api/live-matches');
       setRealConfigured(Boolean(data.configured));
+      setRealError(data.error || '');
       const list = data.matches || [];
       setRealMatches(list);
       if (list.length > 0) {
@@ -193,7 +195,7 @@ export default function App() {
 
   useEffect(() => {
     fetchRealMatches();
-    const id = setInterval(fetchRealMatches, 30_000);
+    const id = setInterval(fetchRealMatches, 120_000);
     return () => clearInterval(id);
   }, []);
 
@@ -808,6 +810,12 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              {realError && (
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200" role="alert">
+                  CricAPI notice: {realError}
+                </div>
+              )}
 
               {!realConfigured ? (
                 <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs text-amber-100">
