@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@keyframes floatUp {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-90px) scale(1.35);
+  }
+}
+
+.animate-float-up {
+  animation: floatUp 1.6s ease-out forwards;
+}
