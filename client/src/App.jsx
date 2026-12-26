@@ -3,6 +3,7 @@ import {
   Activity,
   Bell,
   BellOff,
+  Check,
   Globe,
   LogOut,
   MessageSquare,
@@ -13,6 +14,7 @@ import {
   Send,
   ShieldAlert,
   Target,
+  Trophy,
   User,
   Zap,
 } from 'lucide-react';
@@ -22,16 +24,37 @@ import WormChart from './components/WormChart.jsx';
 
 const MATCH_ID = 'demo';
 
-const TEAM_COLORS = {
-  IND: 'bg-sky-600 text-white',
-  AUS: 'bg-amber-400 text-slate-950',
-};
+const CREST_PALETTE = [
+  'bg-sky-600 text-white',
+  'bg-emerald-600 text-white',
+  'bg-amber-400 text-slate-950',
+  'bg-rose-600 text-white',
+  'bg-indigo-600 text-white',
+  'bg-teal-500 text-slate-950',
+];
+
+function getTeamCrestClass(name = '') {
+  const upper = name.toUpperCase();
+  if (upper.startsWith('IND')) return 'bg-sky-600 text-white';
+  if (upper.startsWith('AUS')) return 'bg-amber-400 text-slate-950';
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return CREST_PALETTE[Math.abs(hash) % CREST_PALETTE.length];
+}
+
+function getTeamCode(name = '') {
+  const clean = name.replace(/[^a-zA-Z ]/g, '').trim();
+  if (!clean) return 'TM';
+  const words = clean.split(/\s+/);
+  if (words.length >= 2) return (words[0][0] + words[1][0] + (words[2]?.[0] || '')).toUpperCase().slice(0, 3);
+  return clean.slice(0, 3).toUpperCase();
+}
 
 function BallBead({ ball, compact = false }) {
   const size = compact ? 'h-6 w-6 text-[10px]' : 'h-7 w-7 text-[11px]';
   if (ball.wicket) {
     return (
-      <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-rose-600 font-mono font-bold text-white ${size}`}>
+      <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-rose-600 font-mono font-bold text-white shadow-sm shadow-rose-950/50 ${size}`}>
         W
       </span>
     );
@@ -52,7 +75,7 @@ function BallBead({ ball, compact = false }) {
   }
   if (ball.runs === 6) {
     return (
-      <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-emerald-500 font-mono font-bold text-slate-950 ${size}`}>
+      <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-emerald-500 font-mono font-bold text-slate-950 shadow-sm shadow-emerald-950/50 ${size}`}>
         6
       </span>
     );
@@ -82,6 +105,7 @@ export default function App() {
   const [user, setUser] = useState(() => getSavedAuth().user);
   const [showAuth, setShowAuth] = useState(false);
   const [activeTab, setActiveTab] = useState('real');
+  const [realFilter, setRealFilter] = useState('all');
 
   const [scorecard, setScorecard] = useState(null);
   const [balls, setBalls] = useState([]);
@@ -124,18 +148,12 @@ export default function App() {
     let active = true;
     async function bootstrap() {
       try {
-        const [ballsData, chatData, lbData] = await Promise.all([
-          apiFetch(`/api/matches/${MATCH_ID}/balls`),
-          apiFetch(`/api/matches/${MATCH_ID}/chat`),
-          apiFetch(`/api/matches/${MATCH_ID}/leaderboard`),
-        ]);
+        const ballsData = await apiFetch(`/api/matches/${MATCH_ID}/balls`);
         if (!active) return;
         const list = ballsData.balls || [];
         setBalls(list);
         if (list.length > 0) lastSeqRef.current = list[list.length - 1].seq;
         setScorecard(ballsData.scorecard);
-        setChatMessages(chatData.messages || []);
-        setLeaderboard(lbData.leaderboard || []);
         saveOfflineState(ballsData.scorecard, list);
         setErrorBanner('');
       } catch {
@@ -232,7 +250,7 @@ export default function App() {
         } else if (msg.type === 'chat') {
           setChatMessages((prev) => [...prev, msg].slice(-60));
         } else if (msg.type === 'leaderboard_update') {
-          apiFetch(`/api/matches/${MATCH_ID}/leaderboard`)
+          apiFetch(`/api/matches/${activeMatchId}/leaderboard`)
             .then((d) => setLeaderboard(d.leaderboard || []))
             .catch(() => {});
         } else if (msg.type === 'innings_summary') {
@@ -305,7 +323,7 @@ export default function App() {
           bucket: selectedBucket,
         }),
       });
-      setPredStatus(`Prediction locked: ${selectedBucket} runs for Over ${targetOver}`);
+      setPredStatus(`Locked ${selectedBucket} runs for Over ${targetOver}`);
       const lb = await apiFetch(`/api/matches/${activeMatchId}/leaderboard`);
       setLeaderboard(lb.leaderboard || []);
     } catch (err) {
@@ -391,6 +409,12 @@ export default function App() {
   const last8Beads = balls.slice(-8);
   const momentumPct = scorecard ? Math.round(((scorecard.momentum + 100) / 200) * 100) : 50;
 
+  const filteredRealMatches = realMatches.filter((m) => {
+    if (realFilter === 'live') return m.matchStarted && !m.matchEnded;
+    if (realFilter === 'final') return m.matchEnded;
+    return true;
+  });
+
   const navItems = [
     { id: 'real', label: 'Live Scores', icon: Globe },
     { id: 'feed', label: 'Match Sim', icon: Activity },
@@ -400,635 +424,740 @@ export default function App() {
   ];
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col pb-20 md:pb-8">
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0e13]/95 backdrop-blur-md">
-        <div className="pointer-events-none fixed inset-x-0 top-20 z-40 mx-auto h-24 max-w-3xl overflow-hidden">
-          {reactions.map((r) => (
-            <span key={r.id} style={{ left: `${r.left}%` }} className="animate-float-up absolute bottom-0 text-xl">
-              {r.emoji}
-            </span>
-          ))}
-        </div>
+    <div className="min-h-screen bg-[#0b0e13] bg-[radial-gradient(ellipse_80%_40%_at_50%_-10%,rgba(16,185,129,0.09),transparent)]">
+      <div className="mx-auto flex min-h-screen max-w-4xl flex-col pb-20 md:pb-10">
+        <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0e13]/90 backdrop-blur-xl">
+          <div className="pointer-events-none fixed inset-x-0 top-20 z-40 mx-auto h-24 max-w-4xl overflow-hidden">
+            {reactions.map((r) => (
+              <span key={r.id} style={{ left: `${r.left}%` }} className="animate-float-up absolute bottom-0 text-xl">
+                {r.emoji}
+              </span>
+            ))}
+          </div>
 
-        <div className="flex items-center justify-between px-4 py-2.5">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-extrabold tracking-tight text-white">
-              KRIKBUZZ
-            </span>
-            <span className="h-3.5 w-px bg-white/10" />
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-slate-300">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  wsStatus === 'live' ? 'bg-rose-500 animate-pulse' : 'bg-amber-400'
+          <div className="flex items-center justify-between px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="text-sm font-extrabold tracking-tight text-white">KRIKBUZZ</span>
+              </div>
+              <span className="h-3.5 w-px bg-white/10" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-slate-300">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    wsStatus === 'live' ? 'bg-rose-500 animate-pulse' : 'bg-amber-400'
+                  }`}
+                />
+                {wsStatus === 'live' ? 'LIVE FEED' : 'RECONNECTING'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={toggleWicketAlerts}
+                title="Wicket Alerts"
+                aria-label="Toggle wicket notifications"
+                className={`rounded-lg border p-1.5 transition ${
+                  wicketAlerts
+                    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400 hover:text-white'
                 }`}
-              />
-              {wsStatus === 'live' ? 'LIVE' : 'RECONNECTING'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={toggleWicketAlerts}
-              title="Wicket Alerts"
-              aria-label="Toggle wicket notifications"
-              className={`rounded-md p-1.5 transition ${
-                wicketAlerts ? 'bg-emerald-500/15 text-emerald-400' : 'text-slate-400 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              {wicketAlerts ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
-            </button>
-
-            {user?.role === 'admin' && (
-              <button
-                onClick={handleAdminSimulate}
-                className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20"
               >
-                <Zap className="h-3 w-3" /> Bowl
+                {wicketAlerts ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
               </button>
-            )}
 
-            {user ? (
-              <button
-                onClick={() => {
-                  clearAuth();
-                  setUser(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/[0.07]"
-              >
-                <User className="h-3.5 w-3.5 text-slate-400" />
-                <span className="max-w-[85px] truncate">{user.name}</span>
-                <LogOut className="h-3 w-3 text-slate-500" />
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowAuth(true)}
-                className="rounded-md bg-white px-3 py-1 text-xs font-semibold text-[#0b0e13] transition hover:bg-slate-200"
-              >
-                Sign in
-              </button>
-            )}
-          </div>
-        </div>
+              {user?.role === 'admin' && (
+                <button
+                  onClick={handleAdminSimulate}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20"
+                >
+                  <Zap className="h-3 w-3" /> Bowl
+                </button>
+              )}
 
-        {activeTab !== 'real' && (
-        <div className="border-t border-white/[0.05] px-4 py-3" aria-live="polite">
-          {activeTab !== 'feed' && selectedRealMatch ? (
-            <div>
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-[11px] font-extrabold tracking-tight text-white">
-                    {(selectedRealMatch.teams?.[0] || 'LIVE').slice(0, 3).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-400">
-                      {selectedRealMatch.name}
-                    </div>
-                    {selectedRealMatch.score?.at(-1) ? (
-                      <div className="flex items-baseline gap-2">
-                        <span className="tabular-nums text-2xl font-extrabold tracking-tight text-white md:text-3xl">
-                          {selectedRealMatch.score.at(-1).r}/{selectedRealMatch.score.at(-1).w}
-                        </span>
-                        <span className="tabular-nums text-xs font-medium text-slate-400">
-                          ({selectedRealMatch.score.at(-1).o} ov)
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="text-sm font-semibold text-white">{selectedRealMatch.status}</div>
-                    )}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                    {selectedRealMatch.matchType || 'MATCH'}
-                  </div>
-                  <div className="text-xs font-medium text-slate-300">{selectedRealMatch.status}</div>
-                </div>
-              </div>
+              {user ? (
+                <button
+                  onClick={() => {
+                    clearAuth();
+                    setUser(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
+                >
+                  <User className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="max-w-[90px] truncate">{user.name}</span>
+                  <LogOut className="h-3 w-3 text-slate-500" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => setShowAuth(true)}
+                  className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0b0e13] transition hover:bg-slate-200"
+                >
+                  Sign in
+                </button>
+              )}
             </div>
-          ) : loading ? (
-            <div className="h-16 animate-pulse rounded-lg bg-[#12161f]" />
-          ) : scorecard ? (
-            <div>
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tracking-tight ${
-                      TEAM_COLORS[scorecard.battingTeam] || 'bg-slate-700 text-white'
-                    }`}
-                  >
-                    {scorecard.battingTeam}
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-400">
-                      {scorecard.battingTeam} vs {scorecard.bowlingTeam} • Innings {scorecard.innings}
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="tabular-nums text-2xl font-extrabold tracking-tight text-white md:text-3xl">
-                        {scorecard.runs}/{scorecard.wickets}
-                      </span>
-                      <span className="tabular-nums text-xs font-medium text-slate-400">
-                        ({scorecard.overs} ov)
-                      </span>
-                    </div>
-                  </div>
-                </div>
+          </div>
 
-                <div className="text-right">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">CRR</div>
-                  <div className="tabular-nums text-base font-bold text-slate-100 md:text-lg">
-                    {scorecard.runRate.toFixed(2)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2.5">
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    Recent
-                  </span>
-                  {last8Beads.map((b) => (
-                    <BallBead key={b.seq} ball={b} compact />
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-1">
-                  {['🔥', '🏏', '😱', '👏'].map((em) => (
-                    <button
-                      key={em}
-                      onClick={() => sendReaction(em)}
-                      className="rounded px-1.5 py-0.5 text-xs transition hover:bg-white/[0.08] active:scale-95"
-                      aria-label={`React ${em}`}
+          {activeTab !== 'real' && (
+            <div className="border-t border-white/[0.05] px-4 py-3.5" aria-live="polite">
+              {activeTab !== 'feed' && selectedRealMatch ? (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold tracking-tight ${getTeamCrestClass(
+                        selectedRealMatch.teams?.[0] || selectedRealMatch.name
+                      )}`}
                     >
-                      {em}
-                    </button>
-                  ))}
+                      {getTeamCode(selectedRealMatch.teams?.[0] || selectedRealMatch.name)}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-slate-400">
+                        <span>{selectedRealMatch.name}</span>
+                        <button
+                          onClick={() => setActiveTab('real')}
+                          className="text-emerald-400 underline-offset-2 hover:underline"
+                        >
+                          Switch
+                        </button>
+                      </div>
+                      {selectedRealMatch.score?.at(-1) ? (
+                        <div className="mt-0.5 flex items-baseline gap-2">
+                          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                            {selectedRealMatch.score.at(-1).r}/{selectedRealMatch.score.at(-1).w}
+                          </span>
+                          <span className="tabular-nums text-xs font-medium text-slate-400">
+                            ({selectedRealMatch.score.at(-1).o} ov)
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 text-sm font-semibold text-white">{selectedRealMatch.status}</div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                      {selectedRealMatch.matchType || 'MATCH'}
+                    </div>
+                    <div className="text-xs font-medium text-slate-300">{selectedRealMatch.status}</div>
+                  </div>
                 </div>
-              </div>
+              ) : loading ? (
+                <div className="h-16 animate-pulse rounded-lg bg-[#12161f]" />
+              ) : scorecard ? (
+                <div>
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold tracking-tight ${getTeamCrestClass(
+                          scorecard.battingTeam
+                        )}`}
+                      >
+                        {scorecard.battingTeam}
+                      </div>
+                      <div>
+                        <div className="text-[11px] font-medium text-slate-400">
+                          {scorecard.battingTeam} vs {scorecard.bowlingTeam} • Innings {scorecard.innings}
+                        </div>
+                        <div className="mt-0.5 flex items-baseline gap-2">
+                          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                            {scorecard.runs}/{scorecard.wickets}
+                          </span>
+                          <span className="tabular-nums text-xs font-medium text-slate-400">
+                            ({scorecard.overs} ov)
+                          </span>
+                        </div>
+                      </div>
+                    </div>
 
-              <div className="mt-2.5">
-                <div className="mb-1 flex justify-between text-[10px] font-medium text-slate-500">
-                  <span>{scorecard.bowlingTeam} control</span>
-                  <span>{scorecard.battingTeam} momentum</span>
+                    <div className="text-right">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">CRR</div>
+                      <div className="tabular-nums text-lg font-bold text-white">
+                        {scorecard.runRate.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2.5">
+                    <div className="flex items-center gap-1.5 overflow-x-auto">
+                      <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        This Spell
+                      </span>
+                      {last8Beads.map((b) => (
+                        <BallBead key={b.seq} ball={b} compact />
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {['🔥', '🏏', '😱', '👏'].map((em) => (
+                        <button
+                          key={em}
+                          onClick={() => sendReaction(em)}
+                          className="rounded-md px-1.5 py-0.5 text-xs transition hover:bg-white/[0.08] active:scale-95"
+                          aria-label={`React ${em}`}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5">
+                    <div className="mb-1 flex justify-between text-[10px] font-medium text-slate-500">
+                      <span>{scorecard.bowlingTeam} control</span>
+                      <span>{scorecard.battingTeam} momentum</span>
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                        style={{ width: `${momentumPct}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                  <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                    style={{ width: `${momentumPct}%` }}
-                  />
+              ) : null}
+            </div>
+          )}
+
+          <nav className="hidden border-t border-white/[0.06] px-4 md:flex md:gap-2" aria-label="Desktop navigation">
+            {navItems.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
+                  activeTab === id
+                    ? 'border-emerald-400 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon className={`h-3.5 w-3.5 ${activeTab === id ? 'text-emerald-400' : 'text-slate-500'}`} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        </header>
+
+        <div className="space-y-2 px-4 pt-3">
+          {errorBanner && (
+            <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200" role="alert">
+              {errorBanner}
+            </div>
+          )}
+
+          {catchup && (
+            <div className="rounded-lg border border-sky-500/25 bg-sky-500/[0.07] p-3.5 text-xs text-slate-200">
+              <div className="mb-1 flex items-center justify-between font-semibold text-sky-300">
+                <span>Catch-up ({catchup.missedCount} missed deliveries replayed)</span>
+                <button onClick={() => setCatchup(null)} className="text-[11px] text-slate-400 hover:text-white">
+                  Dismiss
+                </button>
+              </div>
+              <ul className="list-disc space-y-0.5 pl-4 text-slate-300">
+                {catchup.bullets.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {inningsSummary && (
+            <div className="rounded-lg border border-white/10 bg-[#12161f] p-3.5 text-xs text-slate-200">
+              <div className="mb-1 flex items-center justify-between font-semibold text-white">
+                <span>Innings {inningsSummary.innings} Summary</span>
+                <button onClick={() => setInningsSummary(null)} className="text-[11px] text-slate-400 hover:text-white">
+                  Dismiss
+                </button>
+              </div>
+              <ul className="list-disc space-y-0.5 pl-4 text-slate-300">
+                {inningsSummary.highlights.map((h, i) => (
+                  <li key={i}>{h}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <main className="flex-1 px-4 pt-4">
+          {activeTab === 'feed' && (
+            <div className="space-y-4">
+              <WormChart overByOver={scorecard?.overByOver || []} />
+
+              {scorecard && (scorecard.batsmen.length > 0 || scorecard.bowlers.length > 0) && (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-white/[0.06] text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-3.5 py-2.5">Batter</th>
+                          <th className="px-2 py-2.5 text-right">R</th>
+                          <th className="px-2 py-2.5 text-right">B</th>
+                          <th className="px-2 py-2.5 text-right">4s</th>
+                          <th className="px-2 py-2.5 text-right">6s</th>
+                          <th className="px-3.5 py-2.5 text-right">SR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.04]">
+                        {scorecard.batsmen.slice(0, 4).map((b) => (
+                          <tr key={b.name}>
+                            <td className="truncate px-3.5 py-2.5 font-medium text-slate-200">
+                              {b.name}
+                              {!b.out && <span className="ml-1 text-emerald-400">*</span>}
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right font-bold text-white">{b.runs}</td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-slate-400">{b.balls}</td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-slate-400">{b.fours}</td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-slate-400">{b.sixes}</td>
+                            <td className="tabular-nums px-3.5 py-2.5 text-right text-slate-400">{b.strikeRate}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-white/[0.06] text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-3.5 py-2.5">Bowler</th>
+                          <th className="px-2 py-2.5 text-right">O</th>
+                          <th className="px-2 py-2.5 text-right">R</th>
+                          <th className="px-2 py-2.5 text-right">W</th>
+                          <th className="px-3.5 py-2.5 text-right">ECON</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.04]">
+                        {scorecard.bowlers.slice(0, 4).map((bw) => (
+                          <tr key={bw.name}>
+                            <td className="truncate px-3.5 py-2.5 font-medium text-slate-200">{bw.name}</td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-slate-400">{bw.overs}</td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-slate-400">{bw.runs}</td>
+                            <td className="tabular-nums px-2 py-2.5 text-right font-bold text-white">{bw.wickets}</td>
+                            <td className="tabular-nums px-3.5 py-2.5 text-right text-slate-400">{bw.economy}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
+              )}
+
+              <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
+                <div className="border-b border-white/[0.06] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Ball-by-Ball Commentary
+                </div>
+                {recentBalls.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">
+                    Waiting for the first delivery...
+                  </div>
+                ) : (
+                  <div className="divide-y divide-white/[0.05]">
+                    {recentBalls.map((b) => (
+                      <div key={b.seq} className="flex items-start gap-3 px-4 py-3">
+                        <BallBead ball={b} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-white">
+                              <span className="tabular-nums mr-1.5 text-slate-400">{b.over - 1}.{b.ballInOver}</span>
+                              {b.bowler} to {b.batsman}
+                            </span>
+                            <span className="tabular-nums text-[10px] text-slate-600">#{b.seq}</span>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                            {b.commentary || 'Updating commentary...'}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
-          ) : null}
-        </div>
-        )}
+          )}
 
-        <nav className="hidden border-t border-white/[0.06] px-4 md:flex md:gap-1" aria-label="Desktop navigation">
-          {navItems.map(({ id, label }) => (
+          {activeTab === 'real' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h1 className="text-base font-bold tracking-tight text-white">International &amp; League Scores</h1>
+                  <p className="text-xs text-slate-400">Select any match to predict overs, chat, or query live stats</p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-lg border border-white/[0.08] bg-[#12161f] p-0.5 text-[11px] font-medium">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'live', label: 'Live' },
+                      { id: 'final', label: 'Final' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setRealFilter(f.id)}
+                        className={`rounded-md px-2.5 py-1 transition ${
+                          realFilter === f.id ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    onClick={fetchRealMatches}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12161f] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.06]"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${realLoading ? 'animate-spin' : ''}`} /> Refresh
+                  </button>
+                </div>
+              </div>
+
+              {!realConfigured ? (
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs text-amber-100">
+                  <p className="font-semibold text-amber-300">CRICAPI_KEY not configured yet</p>
+                  <p className="mt-1 text-slate-300">
+                    Add a free <code>CRICAPI_KEY</code> from{' '}
+                    <a href="https://cricketdata.org" target="_blank" rel="noreferrer" className="text-white underline">
+                      cricketdata.org
+                    </a>{' '}
+                    in your Render Environment Variables (or <code>server/.env</code>) to stream live scores here.
+                  </p>
+                </div>
+              ) : realLoading && realMatches.length === 0 ? (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="h-36 animate-pulse rounded-xl border border-white/[0.05] bg-[#12161f]" />
+                  ))}
+                </div>
+              ) : filteredRealMatches.length === 0 ? (
+                <div className="rounded-xl border border-white/[0.07] bg-[#12161f] p-8 text-center text-xs text-slate-500">
+                  No matches found for this filter.
+                </div>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {filteredRealMatches.map((m) => {
+                    const isSelected = selectedRealMatch?.id === m.id;
+                    const teamA = m.teams?.[0] || 'Team A';
+                    const teamB = m.teams?.[1] || 'Team B';
+                    const scoreA = m.score?.[0];
+                    const scoreB = m.score?.[1];
+                    const isLive = m.matchStarted && !m.matchEnded;
+
+                    return (
+                      <button
+                        type="button"
+                        key={m.id}
+                        onClick={() => {
+                          setSelectedRealMatch(m);
+                          setAskHistory([]);
+                          setPredStatus('');
+                        }}
+                        className={`group rounded-xl border p-4 text-left transition ${
+                          isSelected
+                            ? 'border-emerald-500/50 bg-[#141c24] shadow-lg shadow-emerald-950/20'
+                            : 'border-white/[0.07] bg-[#12161f] hover:border-white/20 hover:bg-[#151a25]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
+                          <span className="text-slate-400">
+                            {m.matchType || 'MATCH'}
+                            {m.venue ? ` • ${m.venue.split(',')[0]}` : ''}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                              isLive
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-white/[0.05] text-slate-400'
+                            }`}
+                          >
+                            {isLive && <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />}
+                            {isLive ? 'LIVE' : m.matchEnded ? 'FINAL' : 'UPCOMING'}
+                          </span>
+                        </div>
+
+                        <div className="mt-3 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <span className={`flex h-6 w-6 items-center justify-center rounded text-[10px] font-bold ${getTeamCrestClass(teamA)}`}>
+                                {getTeamCode(teamA)}
+                              </span>
+                              <span className="text-sm font-semibold text-white">{teamA}</span>
+                            </div>
+                            {scoreA && (
+                              <span className="tabular-nums text-sm font-bold text-white">
+                                {scoreA.r}/{scoreA.w} <span className="text-xs font-normal text-slate-400">({scoreA.o})</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <span className={`flex h-6 w-6 items-center justify-center rounded text-[10px] font-bold ${getTeamCrestClass(teamB)}`}>
+                                {getTeamCode(teamB)}
+                              </span>
+                              <span className="text-sm font-semibold text-slate-200">{teamB}</span>
+                            </div>
+                            {scoreB && (
+                              <span className="tabular-nums text-sm font-bold text-slate-200">
+                                {scoreB.r}/{scoreB.w} <span className="text-xs font-normal text-slate-400">({scoreB.o})</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] pt-2.5 text-[11px]">
+                          <span className="truncate pr-2 font-medium text-emerald-400">{m.status}</span>
+                          {isSelected && (
+                            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-emerald-300">
+                              <Check className="h-3 w-3" /> Active
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'predict' && (() => {
+            const displayNextOver = selectedRealMatch
+              ? Math.floor(Number(selectedRealMatch.score?.at(-1)?.o || 0)) + 1
+              : (scorecard?.nextPredictableOver ?? 1);
+            return (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-white/[0.07] bg-[#12161f] p-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-bold text-white">Predict Over {displayNextOver}</h2>
+                      <p className="mt-0.5 text-xs text-slate-400">10 pts exact bucket • 3 pts adjacent</p>
+                    </div>
+                    <Target className="h-4 w-4 text-emerald-400" />
+                  </div>
+
+                  {!selectedRealMatch && avgRecentOver && (
+                    <p className="mt-3 rounded-lg bg-[#0b0e13] px-3 py-2 text-xs text-slate-400">
+                      Recent {recentOvers.length}-over avg: <span className="tabular-nums font-semibold text-white">{avgRecentOver} runs/ov</span>
+                    </p>
+                  )}
+
+                  <form onSubmit={handlePredict} className="mt-4 space-y-3">
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {[
+                        { id: '0-5', sub: 'Tight' },
+                        { id: '6-10', sub: 'Steady' },
+                        { id: '11+', sub: 'Big Over' },
+                      ].map((b) => (
+                        <button
+                          type="button"
+                          key={b.id}
+                          onClick={() => setSelectedBucket(b.id)}
+                          className={`rounded-lg border py-3 text-center transition ${
+                            selectedBucket === b.id
+                              ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
+                              : 'border-white/10 bg-[#0b0e13] text-slate-300 hover:border-white/20'
+                          }`}
+                        >
+                          <div className="font-mono text-sm font-bold">{b.id}</div>
+                          <div className="mt-0.5 text-[10px] text-slate-400">{b.sub}</div>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full rounded-lg bg-white py-2.5 text-xs font-semibold text-[#0b0e13] transition hover:bg-slate-200"
+                    >
+                      {user ? `Lock Over ${displayNextOver} Pick` : 'Sign in to Predict'}
+                    </button>
+                  </form>
+
+                  {predStatus && <p className="mt-3 text-xs font-medium text-emerald-400">{predStatus}</p>}
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
+                  <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Match Standings
+                    </span>
+                    <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                  </div>
+                  {leaderboard.length === 0 ? (
+                    <p className="p-5 text-xs text-slate-500">No predictions settled yet for this match.</p>
+                  ) : (
+                    <div className="divide-y divide-white/[0.05]">
+                      {leaderboard.map((row, idx) => (
+                        <div key={row.userId} className="flex items-center justify-between px-4 py-3 text-xs">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`tabular-nums flex h-5 w-5 items-center justify-center rounded text-[11px] font-bold ${
+                                idx === 0
+                                  ? 'bg-amber-400/20 text-amber-300'
+                                  : idx === 1
+                                  ? 'bg-slate-400/20 text-slate-300'
+                                  : idx === 2
+                                  ? 'bg-orange-500/20 text-orange-300'
+                                  : 'text-slate-500'
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                            <span className="font-medium text-slate-200">{row.name}</span>
+                          </div>
+                          <span className="tabular-nums font-bold text-white">{row.points} pts</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {activeTab === 'chat' && (
+            <div className="flex h-[58vh] flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
+              <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Match Lounge
+                </span>
+                <span className="text-[11px] text-slate-500">AI Moderated • 5 msgs / 10s</span>
+              </div>
+              <div className="flex-1 divide-y divide-white/[0.04] overflow-y-auto px-4 py-2">
+                {chatMessages.length === 0 ? (
+                  <p className="pt-12 text-center text-xs text-slate-500">No messages yet. Start the discussion.</p>
+                ) : (
+                  chatMessages.map((m) => (
+                    <div key={m.id} className="flex items-start gap-2.5 py-2.5 text-xs">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[10px] font-bold text-slate-300">
+                        {(m.userName || 'F').slice(0, 1).toUpperCase()}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-semibold text-white">{m.userName}</span>
+                        <p className="mt-0.5 text-slate-300">{m.text}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              {chatError && (
+                <div className="mx-3 mb-2 flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> {chatError}
+                </div>
+              )}
+              <form onSubmit={handleSendChat} className="flex gap-2 border-t border-white/[0.06] bg-[#0b0e13]/50 p-3">
+                <input
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder={user ? 'Write a message...' : 'Sign in to join the lounge...'}
+                  className="flex-1 rounded-lg border border-white/10 bg-[#0b0e13] px-3.5 py-2 text-xs text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Send message"
+                  className="rounded-lg bg-white px-4 py-2 text-[#0b0e13] transition hover:bg-slate-200"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
+          )}
+
+          {activeTab === 'ask' && (
+            <div className="flex h-[58vh] flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-[#12161f]">
+              <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Match Stats Q&amp;A
+                </span>
+                <span className="text-[11px] text-slate-500">Strictly grounded in match data</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 border-b border-white/[0.05] px-4 py-2.5">
+                {['What is the score?', 'Who is the top scorer?', 'Who has the most wickets?'].map((q) => (
+                  <button
+                    key={q}
+                    onClick={() => askMatch(q)}
+                    className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+              <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+                {askHistory.length === 0 ? (
+                  <p className="pt-12 text-center text-xs text-slate-500">
+                    Ask any question about the active match — or tap the mic for voice input.
+                  </p>
+                ) : (
+                  askHistory.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className={`rounded-lg px-3.5 py-2.5 text-xs leading-relaxed ${
+                        item.role === 'user'
+                          ? 'ml-12 bg-white/[0.08] text-white'
+                          : 'mr-12 border border-white/[0.07] bg-[#0b0e13] text-slate-200'
+                      }`}
+                    >
+                      {item.text}
+                    </div>
+                  ))
+                )}
+                {askLoading && <div className="text-xs text-slate-500">Querying match data...</div>}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  askMatch();
+                }}
+                className="flex gap-2 border-t border-white/[0.06] bg-[#0b0e13]/50 p-3"
+              >
+                <button
+                  type="button"
+                  onClick={startVoiceAsk}
+                  aria-label="Voice query"
+                  className={`rounded-lg border px-3 py-2 transition ${
+                    listening
+                      ? 'border-rose-500 bg-rose-500/20 text-rose-300 ring-2 ring-rose-500/30'
+                      : 'border-white/10 bg-[#0b0e13] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                </button>
+                <input
+                  type="text"
+                  value={askInput}
+                  onChange={(e) => setAskInput(e.target.value)}
+                  placeholder="Ask a match question..."
+                  className="flex-1 rounded-lg border border-white/10 bg-[#0b0e13] px-3.5 py-2 text-xs text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Submit question"
+                  className="rounded-lg bg-white px-4 py-2 text-[#0b0e13] transition hover:bg-slate-200"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
+          )}
+        </main>
+
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-4xl border-t border-white/[0.07] bg-[#0b0e13]/95 backdrop-blur-xl md:hidden"
+          aria-label="Mobile navigation"
+        >
+          {navItems.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setActiveTab(id)}
-              className={`border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
-                activeTab === id
-                  ? 'border-emerald-400 text-white'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-semibold transition ${
+                activeTab === id ? 'text-white' : 'text-slate-500 hover:text-slate-300'
               }`}
             >
+              <Icon className={`h-4 w-4 ${activeTab === id ? 'text-emerald-400' : ''}`} />
               {label}
             </button>
           ))}
         </nav>
-      </header>
 
-      <div className="space-y-2 px-4 pt-3">
-        {errorBanner && (
-          <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200" role="alert">
-            {errorBanner}
-          </div>
-        )}
-
-        {catchup && (
-          <div className="rounded-lg border border-sky-500/25 bg-sky-500/[0.07] p-3 text-xs text-slate-200">
-            <div className="mb-1 flex items-center justify-between font-semibold text-sky-300">
-              <span>Catch-up ({catchup.missedCount} missed deliveries replayed)</span>
-              <button onClick={() => setCatchup(null)} className="text-[11px] text-slate-400 hover:text-white">
-                Dismiss
-              </button>
-            </div>
-            <ul className="list-disc space-y-0.5 pl-4 text-slate-300">
-              {catchup.bullets.map((b, i) => (
-                <li key={i}>{b}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {inningsSummary && (
-          <div className="rounded-lg border border-white/10 bg-[#12161f] p-3 text-xs text-slate-200">
-            <div className="mb-1 flex items-center justify-between font-semibold text-white">
-              <span>Innings {inningsSummary.innings} Summary</span>
-              <button onClick={() => setInningsSummary(null)} className="text-[11px] text-slate-400 hover:text-white">
-                Dismiss
-              </button>
-            </div>
-            <ul className="list-disc space-y-0.5 pl-4 text-slate-300">
-              {inningsSummary.highlights.map((h, i) => (
-                <li key={i}>{h}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {showAuth && <AuthModal onClose={() => setShowAuth(false)} onAuthSuccess={setUser} />}
       </div>
-
-      <main className="flex-1 px-4 pt-4">
-        {activeTab === 'feed' && (
-          <div className="space-y-4">
-            <WormChart overByOver={scorecard?.overByOver || []} />
-
-            {scorecard && (scorecard.batsmen.length > 0 || scorecard.bowlers.length > 0) && (
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-white/[0.06] text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      <tr>
-                        <th className="px-3 py-2">Batter</th>
-                        <th className="px-2 py-2 text-right">R</th>
-                        <th className="px-2 py-2 text-right">B</th>
-                        <th className="px-2 py-2 text-right">4s</th>
-                        <th className="px-2 py-2 text-right">6s</th>
-                        <th className="px-3 py-2 text-right">SR</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.04]">
-                      {scorecard.batsmen.slice(0, 4).map((b) => (
-                        <tr key={b.name}>
-                          <td className="truncate px-3 py-2 font-medium text-slate-200">
-                            {b.name}
-                            {!b.out && <span className="ml-1 text-emerald-400">*</span>}
-                          </td>
-                          <td className="tabular-nums px-2 py-2 text-right font-bold text-white">{b.runs}</td>
-                          <td className="tabular-nums px-2 py-2 text-right text-slate-400">{b.balls}</td>
-                          <td className="tabular-nums px-2 py-2 text-right text-slate-400">{b.fours}</td>
-                          <td className="tabular-nums px-2 py-2 text-right text-slate-400">{b.sixes}</td>
-                          <td className="tabular-nums px-3 py-2 text-right text-slate-400">{b.strikeRate}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-white/[0.06] text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      <tr>
-                        <th className="px-3 py-2">Bowler</th>
-                        <th className="px-2 py-2 text-right">O</th>
-                        <th className="px-2 py-2 text-right">R</th>
-                        <th className="px-2 py-2 text-right">W</th>
-                        <th className="px-3 py-2 text-right">ECON</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.04]">
-                      {scorecard.bowlers.slice(0, 4).map((bw) => (
-                        <tr key={bw.name}>
-                          <td className="truncate px-3 py-2 font-medium text-slate-200">{bw.name}</td>
-                          <td className="tabular-nums px-2 py-2 text-right text-slate-400">{bw.overs}</td>
-                          <td className="tabular-nums px-2 py-2 text-right text-slate-400">{bw.runs}</td>
-                          <td className="tabular-nums px-2 py-2 text-right font-bold text-white">{bw.wickets}</td>
-                          <td className="tabular-nums px-3 py-2 text-right text-slate-400">{bw.economy}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
-              <div className="border-b border-white/[0.06] px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Ball-by-Ball Commentary
-              </div>
-              {recentBalls.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500">
-                  Waiting for the first delivery...
-                </div>
-              ) : (
-                <div className="divide-y divide-white/[0.05]">
-                  {recentBalls.map((b) => (
-                    <div key={b.seq} className="flex items-start gap-3 px-3.5 py-3">
-                      <BallBead ball={b} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-white">
-                            <span className="tabular-nums mr-1.5 text-slate-400">{b.over - 1}.{b.ballInOver}</span>
-                            {b.bowler} to {b.batsman}
-                          </span>
-                          <span className="tabular-nums text-[10px] text-slate-600">#{b.seq}</span>
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                          {b.commentary || 'Updating commentary...'}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'real' && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Live International &amp; League Scores
-              </h2>
-              <button
-                onClick={fetchRealMatches}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#12161f] px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/[0.06]"
-              >
-                <RefreshCw className={`h-3 w-3 ${realLoading ? 'animate-spin' : ''}`} /> Refresh
-              </button>
-            </div>
-
-            {!realConfigured ? (
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-4 text-xs text-amber-100">
-                <p className="font-semibold text-amber-300">CRICAPI_KEY not configured yet</p>
-                <p className="mt-1 text-slate-300">
-                  Add a free <code>CRICAPI_KEY</code> from{' '}
-                  <a href="https://cricketdata.org" target="_blank" rel="noreferrer" className="text-white underline">
-                    cricketdata.org
-                  </a>{' '}
-                  in your Render Environment Variables (or <code>server/.env</code>) to stream live scores here.
-                </p>
-              </div>
-            ) : realLoading && realMatches.length === 0 ? (
-              <div className="h-24 animate-pulse rounded-lg bg-[#12161f]" />
-            ) : realMatches.length === 0 ? (
-              <div className="rounded-lg border border-white/[0.07] bg-[#12161f] p-6 text-center text-xs text-slate-500">
-                No live matches returned right now.
-              </div>
-            ) : (
-              <div className="grid gap-2.5 md:grid-cols-2">
-                {realMatches.map((m) => {
-                  const isSelected = selectedRealMatch?.id === m.id;
-                  return (
-                  <button
-                    type="button"
-                    key={m.id}
-                    onClick={() => {
-                      setSelectedRealMatch(m);
-                      setAskHistory([]);
-                      setPredStatus('');
-                    }}
-                    className={`rounded-lg border p-3.5 text-left transition ${
-                      isSelected
-                        ? 'border-emerald-500/60 bg-emerald-500/[0.06]'
-                        : 'border-white/[0.07] bg-[#12161f] hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
-                      <span className="text-slate-500">{m.matchType || 'MATCH'}{isSelected ? ' • ACTIVE' : ''}</span>
-                      <span className={m.matchStarted && !m.matchEnded ? 'text-rose-400' : 'text-slate-400'}>
-                        {m.matchStarted && !m.matchEnded ? '● LIVE' : m.matchEnded ? 'FINAL' : 'UPCOMING'}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-xs font-bold text-white">{m.name}</div>
-                    {m.score?.length > 0 && (
-                      <div className="mt-2.5 space-y-1 border-t border-white/[0.05] pt-2">
-                        {m.score.map((s, idx) => (
-                          <div key={idx} className="flex justify-between text-xs">
-                            <span className="truncate pr-2 text-slate-400">{s.inning}</span>
-                            <span className="tabular-nums font-bold text-white">
-                              {s.r}/{s.w} <span className="font-normal text-slate-400">({s.o})</span>
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    <div className="mt-2 text-[11px] font-medium text-emerald-400">{m.status}</div>
-                  </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'predict' && (() => {
-          const displayNextOver = selectedRealMatch
-            ? Math.floor(Number(selectedRealMatch.score?.at(-1)?.o || 0)) + 1
-            : (scorecard?.nextPredictableOver ?? 1);
-          return (
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-white/[0.07] bg-[#12161f] p-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-white">
-                  Over {displayNextOver} Runs
-                </h2>
-                <span className="text-[11px] text-slate-400">10 pts exact • 3 pts near</span>
-              </div>
-
-              {!selectedRealMatch && avgRecentOver && (
-                <p className="mt-2 text-xs text-slate-400">
-                  Recent {recentOvers.length}-over avg: <span className="tabular-nums font-semibold text-slate-200">{avgRecentOver} runs/ov</span>
-                </p>
-              )}
-
-              <form onSubmit={handlePredict} className="mt-4 space-y-3">
-                <div className="grid grid-cols-3 gap-2">
-                  {['0-5', '6-10', '11+'].map((b) => (
-                    <button
-                      type="button"
-                      key={b}
-                      onClick={() => setSelectedBucket(b)}
-                      className={`rounded-md border py-2.5 font-mono text-xs font-bold transition ${
-                        selectedBucket === b
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                          : 'border-white/10 bg-[#0b0e13] text-slate-300 hover:border-white/20'
-                      }`}
-                    >
-                      {b}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="submit"
-                  className="w-full rounded-md bg-white py-2 text-xs font-semibold text-[#0b0e13] transition hover:bg-slate-200"
-                >
-                  {user ? `Lock Over ${displayNextOver} Pick` : 'Sign in to Predict'}
-                </button>
-              </form>
-
-              {predStatus && <p className="mt-2.5 text-xs text-emerald-400">{predStatus}</p>}
-            </div>
-
-            <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
-              <div className="border-b border-white/[0.06] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Standings
-              </div>
-              {leaderboard.length === 0 ? (
-                <p className="p-4 text-xs text-slate-500">No predictions settled yet.</p>
-              ) : (
-                <div className="divide-y divide-white/[0.05]">
-                  {leaderboard.map((row, idx) => (
-                    <div key={row.userId} className="flex items-center justify-between px-4 py-2.5 text-xs">
-                      <div className="flex items-center gap-3">
-                        <span className="tabular-nums w-4 font-bold text-slate-500">{idx + 1}</span>
-                        <span className="font-medium text-slate-200">{row.name}</span>
-                      </div>
-                      <span className="tabular-nums font-bold text-white">{row.points} pts</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          );
-        })()}
-
-        {activeTab === 'chat' && (
-          <div className="flex h-[58vh] flex-col overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Match Lounge
-              </span>
-              <span className="text-[11px] text-slate-500">Moderated • 5 msgs / 10s</span>
-            </div>
-            <div className="flex-1 divide-y divide-white/[0.04] overflow-y-auto px-4 py-2">
-              {chatMessages.length === 0 ? (
-                <p className="pt-10 text-center text-xs text-slate-500">No messages yet.</p>
-              ) : (
-                chatMessages.map((m) => (
-                  <div key={m.id} className="py-2 text-xs">
-                    <span className="font-semibold text-slate-200">{m.userName}</span>
-                    <span className="mx-1.5 text-slate-600">·</span>
-                    <span className="text-slate-300">{m.text}</span>
-                  </div>
-                ))
-              )}
-            </div>
-            {chatError && (
-              <div className="mx-3 mb-2 flex items-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300">
-                <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> {chatError}
-              </div>
-            )}
-            <form onSubmit={handleSendChat} className="flex gap-2 border-t border-white/[0.06] bg-[#0b0e13]/40 p-3">
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder={user ? 'Write a message...' : 'Sign in to join the lounge...'}
-                className="flex-1 rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Send message"
-                className="rounded-md bg-white px-3.5 py-2 text-[#0b0e13] transition hover:bg-slate-200"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            </form>
-          </div>
-        )}
-
-        {activeTab === 'ask' && (
-          <div className="flex h-[58vh] flex-col overflow-hidden rounded-lg border border-white/[0.07] bg-[#12161f]">
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Match Stats Q&amp;A
-              </span>
-              <span className="text-[11px] text-slate-500">Verified from ball log</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5 border-b border-white/[0.05] px-3.5 py-2">
-              {['Who is the top scorer?', 'Who has the most wickets?', 'What is the run rate?'].map((q) => (
-                <button
-                  key={q}
-                  onClick={() => askMatch(q)}
-                  className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
-              {askHistory.length === 0 ? (
-                <p className="pt-10 text-center text-xs text-slate-500">
-                  Ask about any player, score, or run rate in the current match.
-                </p>
-              ) : (
-                askHistory.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={`rounded-md px-3 py-2 text-xs ${
-                      item.role === 'user'
-                        ? 'ml-10 bg-white/[0.08] text-white'
-                        : 'mr-10 border border-white/[0.07] bg-[#0b0e13] text-slate-200'
-                    }`}
-                  >
-                    {item.text}
-                  </div>
-                ))
-              )}
-              {askLoading && <div className="text-xs text-slate-500">Querying scorecard...</div>}
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                askMatch();
-              }}
-              className="flex gap-2 border-t border-white/[0.06] bg-[#0b0e13]/40 p-3"
-            >
-              <button
-                type="button"
-                onClick={startVoiceAsk}
-                aria-label="Voice query"
-                className={`rounded-md border px-3 py-2 transition ${
-                  listening
-                    ? 'border-rose-500 bg-rose-500/20 text-rose-300'
-                    : 'border-white/10 bg-[#0b0e13] text-slate-300 hover:text-white'
-                }`}
-              >
-                {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-              </button>
-              <input
-                type="text"
-                value={askInput}
-                onChange={(e) => setAskInput(e.target.value)}
-                placeholder="Ask a match question..."
-                className="flex-1 rounded-md border border-white/10 bg-[#0b0e13] px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Submit question"
-                className="rounded-md bg-white px-3.5 py-2 text-[#0b0e13] transition hover:bg-slate-200"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            </form>
-          </div>
-        )}
-      </main>
-
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-3xl border-t border-white/[0.07] bg-[#0b0e13]/95 backdrop-blur-md md:hidden"
-        aria-label="Mobile navigation"
-      >
-        {navItems.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-semibold transition ${
-              activeTab === id ? 'text-white' : 'text-slate-500 hover:text-slate-300'
-            }`}
-          >
-            <Icon className={`h-4 w-4 ${activeTab === id ? 'text-emerald-400' : ''}`} />
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {showAuth && <AuthModal onClose={() => setShowAuth(false)} onAuthSuccess={setUser} />}
     </div>
   );
 }
-
