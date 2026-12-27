@@ -12,7 +12,7 @@ services:
       PORT: "3001"
       REDIS_URL: redis://redis:6379
       JWT_SECRET: krikbuzz-cluster-secret
-      SIMULATOR_INTERVAL_MS: "2500"
+      SIMULATOR_INTERVAL_MS: "1000"
     depends_on:
       - redis
 

@@ -187,7 +187,7 @@ export function ingestBall(db, hub, matchId, customBall = null) {
   return { ball: formattedBall, scorecard: scorecardAfter };
 }
 
-export function startDemoSimulator(db, hub, intervalMs = Number(process.env.SIMULATOR_INTERVAL_MS || 2500)) {
+export function startDemoSimulator(db, hub, intervalMs = Number(process.env.SIMULATOR_INTERVAL_MS || 1000)) {
   const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM balls WHERE match_id = ?').get('demo');
   if ((countRow?.cnt ?? 0) === 0) {
     ingestBall(db, hub, 'demo');

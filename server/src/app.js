@@ -19,7 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export function createApp(options = {}) {
   const dbPath = options.dbPath ?? process.env.DB_PATH ?? './data/krikbuzz.db';
   const startSimulator = options.startSimulator ?? (process.env.DISABLE_SIMULATOR !== 'true');
-  const simulatorIntervalMs = options.simulatorIntervalMs ?? Number(process.env.SIMULATOR_INTERVAL_MS || 2500);
+  const simulatorIntervalMs = options.simulatorIntervalMs ?? Number(process.env.SIMULATOR_INTERVAL_MS || 1000);
 
   const db = initDatabase(dbPath);
   const app = express();
