@@ -139,7 +139,7 @@ export default function App() {
   const [realError, setRealError] = useState('');
   const [realLoading, setRealLoading] = useState(false);
 
-  const activeMatchId = activeTab === 'feed' ? MATCH_ID : (selectedRealMatch?.id || MATCH_ID);
+  const activeMatchId = selectedRealMatch?.id || null;
 
   const lastSeqRef = useRef(-1);
   const wsRef = useRef(null);
@@ -310,15 +310,15 @@ export default function App() {
   async function handlePredict(e) {
     e.preventDefault();
     if (!user) return setShowAuth(true);
-    const targetOver = activeTab === 'feed'
-      ? (scorecard?.nextPredictableOver ?? 1)
-      : (Math.floor(Number(selectedRealMatch?.score?.at(-1)?.o || 0)) + 1);
-    const targetInnings = activeTab === 'feed'
-      ? (scorecard?.innings ?? 1)
-      : Math.max(1, selectedRealMatch?.score?.length || 1);
+    if (!selectedRealMatch?.id) {
+      setPredStatus('Select a match from Live Scores first.');
+      return;
+    }
+    const targetOver = Math.floor(Number(selectedRealMatch.score?.at(-1)?.o || 0)) + 1;
+    const targetInnings = Math.max(1, selectedRealMatch.score?.length || 1);
     setPredStatus('');
     try {
-      await apiFetch(`/api/matches/${activeMatchId}/predictions`, {
+      await apiFetch(`/api/matches/${selectedRealMatch.id}/predictions`, {
         method: 'POST',
         body: JSON.stringify({
           innings: targetInnings,
@@ -327,7 +327,7 @@ export default function App() {
         }),
       });
       setPredStatus(`Locked ${selectedBucket} runs for Over ${targetOver}`);
-      const lb = await apiFetch(`/api/matches/${activeMatchId}/leaderboard`);
+      const lb = await apiFetch(`/api/matches/${selectedRealMatch.id}/leaderboard`);
       setLeaderboard(lb.leaderboard || []);
     } catch (err) {
       setPredStatus(err.message);
@@ -337,15 +337,19 @@ export default function App() {
   async function handleSendChat(e) {
     e.preventDefault();
     if (!user) return setShowAuth(true);
+    if (!selectedRealMatch?.id) {
+      setChatError('Select a match from Live Scores first.');
+      return;
+    }
     const text = chatInput.trim();
     if (!text) return;
     setChatError('');
     try {
-      const res = await apiFetch(`/api/matches/${activeMatchId}/chat`, {
+      const res = await apiFetch(`/api/matches/${selectedRealMatch.id}/chat`, {
         method: 'POST',
         body: JSON.stringify({ text }),
       });
-      if (activeMatchId !== MATCH_ID && res.message) {
+      if (res.message) {
         setChatMessages((prev) => [...prev, res.message].slice(-60));
       }
       setChatInput('');
@@ -357,11 +361,15 @@ export default function App() {
   async function askMatch(questionText) {
     const q = (questionText ?? askInput).trim();
     if (!q) return;
+    if (!selectedRealMatch?.id) {
+      setAskHistory((prev) => [...prev, { role: 'ai', text: 'Select a match from Live Scores first.' }]);
+      return;
+    }
     setAskLoading(true);
     setAskInput('');
     setAskHistory((prev) => [...prev, { role: 'user', text: q }]);
     try {
-      const data = await apiFetch(`/api/matches/${activeMatchId}/ask`, {
+      const data = await apiFetch(`/api/matches/${selectedRealMatch.id}/ask`, {
         method: 'POST',
         body: JSON.stringify({ question: q }),
       });
@@ -420,7 +428,6 @@ export default function App() {
 
   const navItems = [
     { id: 'real', label: 'Live Scores', icon: Globe },
-    { id: 'feed', label: 'Match Sim', icon: Activity },
     { id: 'predict', label: 'Predict', icon: Target },
     { id: 'chat', label: 'Lounge', icon: MessageSquare },
     { id: 'ask', label: 'Stats Q&A', icon: Search },
@@ -503,7 +510,7 @@ export default function App() {
 
           {activeTab !== 'real' && (
             <div className="border-t border-white/[0.05] px-4 py-3.5" aria-live="polite">
-              {activeTab !== 'feed' && selectedRealMatch ? (
+              {selectedRealMatch ? (
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div
@@ -544,102 +551,17 @@ export default function App() {
                     <div className="text-xs font-medium text-slate-300">{selectedRealMatch.status}</div>
                   </div>
                 </div>
-              ) : loading ? (
-                <div className="h-16 animate-pulse rounded-lg bg-[#12161f]" />
-              ) : scorecard ? (
-                <div>
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5">
-                      <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold tracking-tight ${getTeamCrestClass(
-                          scorecard.battingTeam
-                        )}`}
-                      >
-                        {scorecard.battingTeam}
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-medium text-slate-400">
-                          {scorecard.battingTeam} vs {scorecard.bowlingTeam} • Innings {scorecard.innings}
-                        </div>
-                        <div className="mt-0.5 flex items-baseline gap-2">
-                          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-white md:text-3xl">
-                            {scorecard.runs}/{scorecard.wickets}
-                          </span>
-                          <span className="tabular-nums text-xs font-medium text-slate-400">
-                            ({scorecard.overs} ov)
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">CRR</div>
-                      <div className="tabular-nums text-lg font-bold text-white">
-                        {scorecard.runRate.toFixed(2)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2.5">
-                    <div className="flex items-center gap-1.5 overflow-x-auto">
-                      <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                        This Spell
-                      </span>
-                      {last8Beads.map((b) => (
-                        <BallBead key={b.seq} ball={b} compact />
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      {['🔥', '🏏', '😱', '👏'].map((em) => (
-                        <button
-                          key={em}
-                          onClick={() => sendReaction(em)}
-                          className="rounded-md px-1.5 py-0.5 text-xs transition hover:bg-white/[0.08] active:scale-95"
-                          aria-label={`React ${em}`}
-                        >
-                          {em}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <div className="mb-1 flex justify-between text-[10px] font-medium text-slate-500">
-                        <span>{scorecard.bowlingTeam} control</span>
-                        <span>{scorecard.battingTeam} momentum</span>
-                      </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                        <div
-                          className="h-full rounded-full bg-orange-500 transition-all duration-500"
-                          style={{ width: `${momentumPct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    {scorecard.winProbability && (
-                      <div>
-                        <div className="mb-1 flex justify-between text-[10px] font-semibold">
-                          <span className="text-orange-400">
-                            {scorecard.battingTeam} {scorecard.winProbability.batting}%
-                          </span>
-                          <span className="text-slate-500">Win Prob</span>
-                          <span className="text-sky-400">
-                            {scorecard.bowlingTeam} {scorecard.winProbability.bowling}%
-                          </span>
-                        </div>
-                        <div className="flex h-1 w-full overflow-hidden rounded-full bg-sky-500/40">
-                          <div
-                            className="h-full bg-orange-500 transition-all duration-500"
-                            style={{ width: `${scorecard.winProbability.batting}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
+              ) : (
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span>No match selected yet.</span>
+                  <button
+                    onClick={() => setActiveTab('real')}
+                    className="font-semibold text-orange-400 hover:underline"
+                  >
+                    Browse Live Scores
+                  </button>
                 </div>
-              ) : null}
+              )}
             </div>
           )}
 
